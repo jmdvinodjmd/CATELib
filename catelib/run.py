@@ -18,6 +18,7 @@ from sklearn.base import clone
 
 from catelib.methods.h_learner import HLearner
 from catelib.methods.s_learner import SLearner
+from catelib.methods.sklearn_s_learner import SklearnSLearner
 from catelib.methods.independent_outcomes import IndependentOutcomes
 from catelib.methods.t_learner import TLearner
 from catelib.methods.compositional_regression import CompositionalRegression
@@ -37,7 +38,7 @@ from catelib.tuning import tune as tune_estimator
 from catelib.results import experiment_folder, save_evaluation, completed_model
 
 METHODS = {
-    's': SLearner, 'ridge': CompositionalRegression,
+    's': SLearner, 'sklearn-s': SklearnSLearner, 'ridge': CompositionalRegression,
     'xs': partial(IndependentOutcomes, estimator=SLearner()),
     't': partial(TLearner, estimator=SLearner()),
     'dec': partial(Deconfounder, estimator=SLearner()),
@@ -179,9 +180,100 @@ def run(*, method, dataset='composite', dataset_params=None, split=None,
     return outputs
 
 
+
+def holistic_jobs(config, *, profile='paper', dataset='synthetic', model='A'):
+    """Settings from the holistic paper supplement; each seed is a new DGP draw.
+
+    Causal AI for Personalised Treatments Needs a Holistic Approach,
+    https://openreview.net/forum?id=KPrzYB2IEj, Appendix B.
+    """
+    settings = config['profiles'][profile]
+    experiments = [('interaction', settings['s_grid'], 10000 if dataset == 'synthetic' else 1000),
+                   ('overlap' if dataset == 'synthetic' else 'mismatch',
+                    settings['gamma_grid'] if dataset == 'synthetic' else settings['s_grid'],
+                    20000 if dataset == 'synthetic' else 5000)]
+    if dataset != 'synthetic':
+        experiments.append(('support', [1.], 0))
+    for experiment, grid, start in experiments:
+        for i, value in enumerate(grid):
+            for repetition in range(settings['repeats']):
+                yield dict(dataset=dataset, model=model, experiment=experiment,
+                    s=1. if experiment == 'overlap' else value,
+                    gamma=value if experiment == 'overlap' else 2.,
+                    seed=start+(1000 if dataset == 'synthetic' else 100)*i+repetition,
+                    n=settings['n'], mc_samples=settings.get('mc_samples', 50),
+                    model_parameters=config.get('model_parameters', {}).get(model, {}))
+
+
+def holistic_data(job, config, config_dir):
+    """Resolve paper dataset configuration; no estimator fitting."""
+    from catelib.datasets.holistic import holistic_synthetic, holistic_semisynthetic
+    common = dict(data_seed=job['seed'], s=job['s'])
+    if job['dataset'] == 'synthetic':
+        return holistic_synthetic(n=job['n'], gamma=job['gamma'], **common)
+    paths = {key: str((Path(config_dir)/value).resolve())
+             for key, value in config['data'][job['dataset']].items()}
+    return holistic_semisynthetic(dataset=job['dataset'], **paths, **common)
+
+
+def run_holistic(config, config_path, *, profile='paper', dataset='synthetic',
+                 model='A', output=None, report_only=False):
+    """Fixed-settings paper protocol using CATELib estimators and utilities.
+
+    This protocol intentionally has no tuning/validation: the supplied paper
+    uses sklearn defaults and a 60/40 split. Other studies can tune the same
+    SklearnSLearner through catelib.tuning without this experiment harness.
+    """
+    from sklearn.model_selection import train_test_split
+    from sklearn.linear_model import LinearRegression
+    from sklearn.ensemble import GradientBoostingRegressor
+    from catelib.methods.sklearn_s_learner import SklearnSLearner
+    from catelib.methods.holistic_features import HolisticFeatures
+    from catelib.policies import BackgroundInterventionModel
+    from catelib.metrics.holistic import evaluate_holistic
+    from catelib.results import policy_result_folder, save_policy_result, write_json
+    from catelib.plotting import report_holistic_results
+    root = Path(output) if output else (config_path.parent/config['output']).resolve()
+    root = root/profile
+    if report_only:
+        selection = root/f'{dataset}_{model}_selection.json'
+        folders = [Path(p) for p in json.loads(selection.read_text())]
+        report_holistic_results(folders, root/'plots'/f'{dataset}_{model}')
+        return folders
+    folders = []
+    jobs = list(holistic_jobs(config, profile=profile, dataset=dataset, model=model))
+    for index, job in enumerate(jobs):
+        data = holistic_data(job, config, config_path.parent)
+        train, test = train_test_split(np.arange(len(data.X)), test_size=.4, random_state=job['seed'])
+        regressor = (LinearRegression(**job['model_parameters']) if model == 'A' else
+                     GradientBoostingRegressor(**dict({'random_state': job['seed']}, **job['model_parameters'])))
+        features = HolisticFeatures(data.X.shape[1], data.truth.beta_g) if model == 'A' else None
+        full = SklearnSLearner(regressor=regressor, feature_transformer=features)
+        focal = SklearnSLearner(regressor=regressor)
+        folder = policy_result_folder(root/'cache', data=data, train=train, test=test,
+                                      settings=job, models=[full, focal])
+        if completed_model(folder, 'policy') is None:
+            if report_only:
+                raise ValueError(f'Run missing experiment first: {job}')
+            start = time.perf_counter()
+            full.fit(data.X[train], data.Y[train], treatment=data.treatment[train])
+            focal.fit(data.X[train], data.Y[train], treatment=data.treatment[train, :1])
+            background = None if dataset == 'synthetic' else BackgroundInterventionModel().fit(data.X[train], data.treatment[train])
+            fit_seconds = time.perf_counter()-start
+            arrays = evaluate_holistic(full, focal, data, train, test, background=background,
+                mc_samples=job['mc_samples'], fixed_context=0 if dataset == 'synthetic' else 'observed')
+            save_policy_result(folder, settings=job, arrays=arrays, train=train, fit_seconds=fit_seconds)
+        folders.append(folder)
+        progress(f'{dataset}/{model}', index+1, len(jobs), 'completed or cached')
+    write_json(root/f'{dataset}_{model}_selection.json', [str(p) for p in folders])
+    report_holistic_results(folders, root/'plots'/f'{dataset}_{model}')
+    return folders
+
+
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--config',type=Path)
+    parser.add_argument('--profile', default='paper', help='Paper workflow configuration profile')
     parser.add_argument('--method', help='Estimator name; optional for --report-only')
     parser.add_argument('--report-only', action='store_true', help='Export final tables and plots from saved results, without fitting')
     parser.add_argument('--dataset')
@@ -196,6 +288,15 @@ def main():
     for module in args.extension:
         importlib.import_module(module)
     config=json.loads(args.config.read_text()) if args.config else {}
+    if config.get('workflow') == 'holistic':
+        if args.tune or args.set or args.n is not None or args.seeds is not None or args.scenario != 'default':
+            parser.error('Holistic protocol uses its config profiles; edit those settings explicitly.')
+        if args.method not in ('A', 'B') or (args.dataset or 'synthetic') not in ('synthetic','ihdp','acic'):
+            parser.error('Holistic workflow needs --method A or B and --dataset synthetic, ihdp or acic.')
+        run_holistic(config, args.config.resolve(), profile=args.profile,
+                     dataset=args.dataset or 'synthetic', model=args.method,
+                     output=args.output, report_only=args.report_only)
+        return
     if args.report_only:
         if not args.config:
             parser.error('--report-only requires --config')

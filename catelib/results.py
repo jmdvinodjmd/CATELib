@@ -171,3 +171,37 @@ def save_evaluation(folder, *, model, data, splits, interventions, reference,
     write_json(folder/'evaluation_parameters.json',model.get_params(deep=True))
     write_json(folder/'evaluation_history.json',getattr(model,'history_',[]))
     finish_model(folder,'evaluation',dict(status='ok'))
+
+
+def policy_result_folder(output, *, data, train, test, settings, models):
+    """Content-addressed cache for policy experiments, usable from notebooks."""
+    import numpy as np
+    import sklearn
+    arrays = {name: hashlib.sha256(np.ascontiguousarray(value).tobytes()).hexdigest()
+              for name, value in dict(X=data.X, Y=data.Y, treatment=data.treatment,
+                                      train=train, test=test).items()}
+    identity = dict(settings=settings, arrays=arrays, source=source_identity(),
+                    numpy=np.__version__, sklearn=sklearn.__version__,
+                    models=[m.get_params(deep=True) for m in models])
+    folder = Path(output)/digest(identity)[:24]
+    folder.mkdir(parents=True, exist_ok=True)
+    write_json(folder/'identity.json', identity)
+    return folder
+
+
+def save_policy_result(folder, *, settings, arrays, train, fit_seconds):
+    """Save patient-level decisions/values and per-replication means; manifest last."""
+    import numpy as np
+    folder = Path(folder)
+    temporary = folder/'policy_arrays.tmp'
+    with temporary.open('wb') as stream:
+        np.savez_compressed(stream, train_indices=train, **arrays)
+    _replace(temporary, folder/'policy_arrays.npz')
+    metrics = {key: float(np.mean(arrays[key])) for key in
+               ('gap_b1', 'gap_b2', 'mismatch_b1', 'mismatch_b2')}
+    record = dict(settings, **metrics, fit_seconds=fit_seconds,
+                  n_patients=len(train)+len(arrays['test_indices']),
+                  n_train=len(train), n_test=len(arrays['test_indices']))
+    write_json(folder/'policy_summary.json', record)
+    finish_model(folder, 'policy', record)
+    return record
