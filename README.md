@@ -121,13 +121,13 @@ yet implemented. See [the tuning guide](docs/quickstart.md).
 
 ## Included methods
 
-There are **18 named methods/variants**. They are documented implementations and
+There are **19 named methods/variants**. They are documented implementations and
 adaptations, rather than a claim of exact numerical reproduction of every paper.
 References and limitations are included in their source modules.
 
 | Supported interventions | Methods / CLI names |
 | --- | --- |
-| Binary and continuous components | H-learner (`h`), S-learner (`s`), independent-outcome variants (`xh`, `xs`), compositional ridge (`ridge`), deconfounder (`dec`) |
+| Binary and continuous components | H-learner (`h`), S-learner (`s`), independent-outcome variants (`xh`, `xs`), compositional ridge (`ridge`), deconfounder (`dec`), sklearn S-learner (`sklearn-s`) |
 | Binary components | T-learner (`t`), VSR (`vsr`), SCP variants (`scp`, `scp-s`), CISI (`cisi`), CIHSI (`cihsi`), NCoRE (`ncore`), TECE variants (`tece`, `tece-marginal`), DR (`dr`), TARNet (`tarnet`), CFR (`cfr`) |
 
 The names `xs` and `xh` refer to independent-outcome wrappers, not the imputed-effect
@@ -178,6 +178,16 @@ inspection. They are not publication benchmarks. Initialization seeds share the
 same patients and do not measure uncertainty across independent datasets. Policy
 metrics use simulator truth over a finite intervention grid; they are not
 observational off-policy evaluation estimates.
+
+### Holistic modelling paper
+
+[Causal AI for Personalised Treatments Needs a Holistic Approach](https://openreview.net/forum?id=KPrzYB2IEj)
+studies how omitting actionable interventions affects personalised decisions.
+The [experiment guide](analyses/holistic_modelling/README.md) describes the
+synthetic, IHDP and ACIC comparisons, model settings and saved-result plots.
+The analysis includes a complete notebook and shell script. Paper replications
+regenerate data or outcomes and use fixed model settings; IHDP and ACIC require
+the specified local CSVs.
 
 ## Organisation and extension
 

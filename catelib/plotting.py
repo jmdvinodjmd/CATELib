@@ -169,3 +169,113 @@ def report_results(folder, *, scenario, expected_methods, expected_seeds, show=F
 
     return dict(results=results, completion=completion, timings=timings,
                 searches=searches, output=OUTPUT)
+
+
+def plot_comparison_curves(table, *, x, metrics, output, xlabel=None, ylabel=None, labels=None, title=None):
+    """Plot replicate means with sample SD ribbons (not confidence intervals)."""
+    import matplotlib.pyplot as plt
+    from pathlib import Path
+    fig, ax = plt.subplots(figsize=(7.0, 4.5))
+    for metric in metrics:
+        grouped = table.groupby(x)[metric].agg(['mean', 'std']).sort_index()
+        ax.plot(grouped.index, grouped['mean'], marker='o', label=(labels or {}).get(metric, metric), color='tab:blue' if metric.endswith('b1') else 'tab:orange')
+        # With one repetition SD is undefined, so omit the ribbon.
+        valid = grouped['std'].notna()
+        if valid.any():
+            g = grouped[valid]
+            ax.fill_between(g.index, g['mean']-g['std'], g['mean']+g['std'], alpha=.15, color='tab:blue' if metric.endswith('b1') else 'tab:orange')
+    ax.set(xlabel=xlabel or x, ylabel=ylabel or 'Policy comparison', title=title or '')
+    ax.legend()
+    fig.tight_layout()
+    for suffix in ('.png', '.pdf'):
+        fig.savefig(Path(output).with_suffix(suffix), dpi=180)
+    plt.close(fig)
+
+
+def report_holistic_results(folders, output):
+    """Plots/tables for 'Causal AI for Personalised Treatments Needs a Holistic Approach'.
+
+    https://openreview.net/forum?id=KPrzYB2IEj, Appendix B. Uses only explicitly
+    selected, checksum-verified caches, preventing mixing different study runs.
+    Missing/incomplete results raise instead of silently producing final plots.
+    """
+    import json
+    import numpy as np
+    import pandas as pd
+    from pathlib import Path
+    from catelib.results import completed_model
+    output = Path(output)
+    output.mkdir(parents=True, exist_ok=True)
+    records, support = [], []
+    for folder in dict.fromkeys(map(str, folders)):
+        folder = Path(folder)
+        if completed_model(folder, 'policy') is None:
+            raise ValueError(f'Missing or corrupt policy result: {folder}')
+        row = json.loads((folder/'policy_summary.json').read_text())
+        records.append(row)
+        if row['experiment'] == 'support':
+            with np.load(folder/'policy_arrays.npz') as arrays:
+                for group in np.unique(arrays['support_group']):
+                    mask = arrays['support_group'] == group
+                    support.append(dict(row, support_group=int(group), count=int(mask.sum()),
+                        **{key: float(arrays[key][mask].mean()) for key in
+                           ('gap_b1','gap_b2','mismatch_b1','mismatch_b2')}))
+    def legend_labels(dataset):
+        b2 = 'Holistic vs B2 (fixed t2=0)' if dataset == 'synthetic' else 'Holistic vs B2 (fixed to observed)'
+        return {key: ('Holistic vs B1 (background)' if key.endswith('b1') else b2)
+                for key in ('gap_b1','gap_b2','mismatch_b1','mismatch_b2')}
+
+    table = pd.DataFrame(records)
+    if table.empty:
+        raise ValueError('No completed results selected.')
+    table.to_csv(output/'replications.csv', index=False)
+    keys = ['dataset', 'model', 'experiment', 's', 'gamma']
+    metrics = ['gap_b1','gap_b2','mismatch_b1','mismatch_b2']
+    table.groupby(keys)[metrics].agg(['mean','std','count']).to_csv(output/'summary.csv')
+    for (dataset, model, experiment), subset in table.groupby(keys[:3]):
+        if experiment == 'support':
+            continue
+        x = 'gamma' if experiment == 'overlap' else 's'
+        selected = metrics[:2] if experiment == 'interaction' else metrics[2:]
+        plot_comparison_curves(subset, x=x, metrics=selected,
+                               output=output/f'{dataset}_{model}_{experiment}',
+                               labels=legend_labels(dataset),
+                               xlabel='Overlap severity (gamma)' if x == 'gamma' else 'Interaction strength scale (s)',
+                               ylabel='OIB (value gap)' if experiment == 'interaction' else 'Decision mismatch rate',
+                               title=f'{dataset.upper() if dataset != "synthetic" else "Synthetic"}: model {model}')
+    if support:
+        support = pd.DataFrame(support)
+        support.to_csv(output/'support_replications.csv', index=False)
+        support.groupby(['dataset','model','support_group'])[metrics].agg(['mean','std','count']).to_csv(output/'support_summary.csv')
+        for (dataset, model), subset in support.groupby(['dataset','model']):
+            for label, selected in [('value',metrics[:2]), ('mismatch',metrics[2:])]:
+                plot_comparison_curves(subset, x='support_group', metrics=selected,
+                                       output=output/f'{dataset}_{model}_support_{label}',
+                                       labels=legend_labels(dataset), xlabel='Joint-action support (low to high)',
+                                       ylabel='OIB (value gap)' if label == 'value' else 'Decision mismatch rate',
+                                       title=f'{dataset.upper()}: model {model}')
+    # Paper-style dataset-by-model panel, also useful for a synthetic-only run.
+    interaction = table[table['experiment'] == 'interaction']
+    if not interaction.empty:
+        import matplotlib.pyplot as plt
+        datasets = [d for d in ('synthetic','ihdp','acic') if d in set(interaction['dataset'])]
+        models = sorted(interaction['model'].unique())
+        fig, axes = plt.subplots(len(datasets), len(models), squeeze=False,
+                                 figsize=(5*len(models), 3.5*len(datasets)))
+        for i, dataset in enumerate(datasets):
+            for j, model in enumerate(models):
+                ax = axes[i, j]
+                subset = interaction[(interaction['dataset'] == dataset) & (interaction['model'] == model)]
+                for metric in ('gap_b1','gap_b2'):
+                    grouped = subset.groupby('s')[metric].agg(['mean','std'])
+                    ax.plot(grouped.index, grouped['mean'], marker='o', label=legend_labels(dataset)[metric], color='tab:blue' if metric.endswith('b1') else 'tab:orange')
+                    g = grouped.dropna(subset=['std'])
+                    if not g.empty:
+                        ax.fill_between(g.index, g['mean']-g['std'], g['mean']+g['std'], alpha=.15, color='tab:blue' if metric.endswith('b1') else 'tab:orange')
+                ax.set(title=f'{dataset}: Model {model}', xlabel='Interaction strength scale (s)', ylabel='OIB (value gap)')
+                ax.legend()
+        fig.tight_layout()
+        for suffix in ('.png','.pdf'):
+            fig.savefig(output/('value_gap_panels'+suffix), dpi=180)
+        plt.close(fig)
+    return output
