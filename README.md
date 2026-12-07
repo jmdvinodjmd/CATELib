@@ -208,6 +208,9 @@ data/               # local data; not required by the generated examples
 results/            # generated outputs; not committed
 ```
 
+See the [metrics guide](docs/metrics.md) for factual, effect, model selection,
+and policy scores.
+
 Start with [direct use](docs/quickstart.md), [adding components](docs/extending.md)
 and the [runnable extension examples](extensions). Estimators work without the
 runner. Registration is needed only for name-based CLI access. Custom plotting can

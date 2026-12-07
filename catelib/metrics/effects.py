@@ -81,3 +81,40 @@ def evaluate_policy(model, dgp, X, interventions, utility_weights, treatment_cos
     value = truth[np.arange(len(X)), choice]
     return dict(policy_value=float(value.mean()), oracle_value=float(truth.max(1).mean()),
                 policy_regret=float((truth.max(1)-value).mean()), candidate_count=len(interventions))
+
+
+def cate_mse(estimated, truth):
+    """Mean squared effect error (Mahajan et al. 2024, Eq. 5)."""
+    from catelib.metrics.factual import mean_squared_error
+    return mean_squared_error(truth, estimated)
+
+
+def cate_rmse(estimated, truth):
+    """Root mean squared effect error (root-PEHE)."""
+    return float(np.sqrt(cate_mse(estimated, truth)))
+
+
+def average_effect_error(estimated, truth):
+    """Absolute mean-effect error for one contrast/outcome (ATE or ATT rows)."""
+    from catelib.metrics.factual import _aligned
+    estimated, truth = _aligned(estimated, truth, vector=True)
+    return float(abs(np.mean(estimated - truth)))
+
+
+def relative_excess_error(error, oracle_error):
+    """Mahajan et al. (2024), §5.1 normalized PEHE when both inputs are PEHE."""
+    if not np.isfinite([error, oracle_error]).all() or oracle_error <= 0 or error < 0:
+        raise ValueError("Errors must be finite and the oracle error strictly positive.")
+    return float(error / oracle_error - 1)
+
+
+def experimental_att_error(estimated_on_treated, treated_outcomes, control_outcomes):
+    """ATT error against a trial contrast (Machlanski et al. 2026, Eq. A3–A4).
+
+    Supply outcomes from the comparable treated and randomized control groups,
+    with effect estimates aligned to the treated group.
+    """
+    from catelib.metrics.factual import _aligned
+    estimated, treated = _aligned(estimated_on_treated, treated_outcomes, vector=True)
+    control, = _aligned(control_outcomes, vector=True)
+    return float(abs(estimated.mean() - (treated.mean() - control.mean())))
