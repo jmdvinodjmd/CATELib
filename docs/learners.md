@@ -1,5 +1,7 @@
 # Learners and treatment settings
 
+[API reference](api/estimators.md)
+
 Static learners compare actions at one decision point. Pass one treatment column
 for a single intervention or one column per simultaneous intervention. For
 direct calls, `fit(X, Y, treatment=T)` takes observed patient rows.
@@ -68,3 +70,29 @@ two complete intervention vectors and encode the corresponding observed arms
 as 0 and 1. The resulting effect applies to that comparison. It does not give
 predictions for unobserved combinations. See the [learner and metric comparison
 study](../analyses/learner_and_metric_comparison/README.md) for runnable examples.
+
+## HyperITE and adversarial de-confounding
+
+For one binary intervention, CATELib includes `hyper-s`, `hyper-t`,
+`hyper-tarnet`, `hyper-mitnet`, `hyper-snet`, `hyper-ra`, and `hyper-dr`.
+The generator follows the all-weights configuration. The two-stage
+variants use training-only nuisance cross-fitting, and HyperRA and
+HyperDR currently support one continuous outcome.
+
+The `snet-plus` and `drcfr-plus` estimators reverse the assignment-loss
+gradient only on the confounder branch. Their schedule uses
+`strength * (2 / (1 + exp(-10 * progress)) - 1)`.
+H-learner remains the hypernetwork estimator for mixtures of simultaneous
+binary and continuous interventions.
+
+[API reference](api/estimators.md#hyperite) ·
+[HyperITE paper and code](https://github.com/jmdvinodjmd/HyperITE) ·
+[Adversarial de-confounding paper](https://proceedings.mlr.press/v206/chauhan23a.html)
+
+The SNet+ capsule uses deeper ELU representations and different
+widths for outcome and assignment branches. CATELib uses its own
+configurable architecture and training conventions. In the capsule
+training script the reversal coefficient becomes negative at the cutoff
+because the conditional switches the exponent to `+1`. CATELib clamps
+progress inside the exponent and retains the intended reversed direction.
+The export contains SNet+. The DRCFR+ implementation follows the paper.

@@ -61,7 +61,7 @@ notebook kernel.
 ```python
 from catelib.datasets import composite
 from catelib.data import split_data
-from catelib.methods.h_learner import HLearner
+from catelib.methods.static.neural.h_learner import HLearner
 
 # Three covariates, one binary intervention and one continuous dose.
 data = composite(
@@ -121,7 +121,7 @@ yet implemented. See [the tuning guide](docs/quickstart.md).
 
 ## Included methods
 
-CATELib includes **25 named methods and variants**. They are documented implementations and
+CATELib includes **34 named methods and variants**. They are documented implementations and
 adaptations, rather than a claim of exact numerical reproduction of every paper.
 References and limitations are included in their source modules.
 
@@ -139,13 +139,18 @@ cross-fitted causal forest directly. The PyTorch PFN can load the released
 CausalPFN weights or train from scratch. See the [learner guide](docs/learners.md)
 for treatment compatibility, checkpoint setup and training examples.
 
+The binary-treatment catalogue also includes the HyperITE variants, SNet+
+and DRCFR+. The [API reference](docs/api/README.md) gives estimator and metric
+signatures, input and output conventions, and method references.
+
 ## Learner and Metric Comparison
 
 The [notebook](analyses/learner_and_metric_comparison/learner_and_metric_comparison.ipynb)
 compares compatible learners across binary, continuous-dose and mixed
 intervention scenarios. It presents complete validation and test score tables
 by learner. The plots compare test root-PEHE, policy regret, factual MSE and
-ATE error, and selected validation metrics for the single binary intervention.
+ATE error. For a single binary intervention, the held-out diagnostics include
+calibration and AUTOC with confidence intervals.
 
 Follow the [setup and results guide](analyses/learner_and_metric_comparison/README.md)
 to run the notebook. The shell workflow runs independently from the repository

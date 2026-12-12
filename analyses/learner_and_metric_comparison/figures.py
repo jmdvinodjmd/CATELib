@@ -57,3 +57,41 @@ def plot_comparison_panels(scores, output):
         for extension in ("png", "pdf"):
             fig.savefig(output / f"{scenario}_{name}.{extension}", dpi=150)
         plt.close(fig)
+
+
+def binary_diagnostic_figures(areas, calibration, curves, *, example_learner="h"):
+    """Yield one AUTOC comparison and one worked calibration/TOC figure per seed."""
+    import matplotlib.pyplot as plt
+    import numpy as np
+
+    for seed, rows in areas.groupby("seed", sort=True):
+        rows = rows.sort_values("autoc")
+        fig, ax = plt.subplots(figsize=(8, max(3, .28 * len(rows))), layout="constrained")
+        ax.errorbar(rows["autoc"], rows["method"],
+                    xerr=np.maximum(0, [rows["autoc"] - rows["ci_low"],
+                                       rows["ci_high"] - rows["autoc"]]),
+                    fmt="o", capsize=3)
+        ax.axvline(0, color=".5", linestyle="--")
+        ax.set(xlabel="AUTOC with pointwise 95% CI", title=f"Held-out binary rankings · seed {seed}")
+        yield f"autoc_seed_{seed}", fig
+
+        method = example_learner if example_learner in set(rows["method"]) else min(rows["method"])
+        groups = calibration.loc[calibration["seed"].eq(seed) & calibration["method"].eq(method)]
+        curve = curves.loc[curves["seed"].eq(seed) & curves["method"].eq(method)]
+        fig, (left, right) = plt.subplots(1, 2, figsize=(10, 3.6), layout="constrained")
+        left.scatter(groups["predicted_effect"], groups["estimated_effect"])
+        valid = groups.dropna(subset=["ci_low", "ci_high"])
+        left.errorbar(valid["predicted_effect"], valid["estimated_effect"],
+                      yerr=np.maximum(0, [valid["estimated_effect"] - valid["ci_low"],
+                                         valid["ci_high"] - valid["estimated_effect"]]),
+                      fmt="none", capsize=3)
+        limits = (min(left.get_xlim()[0], left.get_ylim()[0]),
+                  max(left.get_xlim()[1], left.get_ylim()[1]))
+        left.plot(limits, limits, "--", color=".5")
+        left.set(xlim=limits, ylim=limits, xlabel="Mean predicted effect",
+                 ylabel="Mean DR effect", title="Calibration")
+        right.plot(curve["fraction"], curve["toc"])
+        right.axhline(0, color=".5", linestyle="--")
+        right.set(xlabel="Fraction prioritised", ylabel="Effect above population mean", title="TOC")
+        fig.suptitle(f"Held-out binary contrast · {method} · seed {seed}")
+        yield f"calibration_and_toc_seed_{seed}", fig

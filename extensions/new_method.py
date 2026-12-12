@@ -5,7 +5,7 @@ CLI: --extension extensions.new_method --method additive
 A new neural architecture would instead subclass NeuralEstimator, implement its
 own _build_network, and declare explicit sklearn constructor parameters.
 """
-from catelib.methods.compositional_regression import CompositionalRegression
+from catelib.methods.static.structured.compositional_regression import CompositionalRegression
 from catelib.run import METHODS
 
 

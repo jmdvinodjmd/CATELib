@@ -1,12 +1,14 @@
 # Direct estimator use
 
+[API reference](api/README.md)
+
 Install from the repository with `uv sync --extra notebooks`. Architectures and
 training parameters are estimator constructor arguments; the runner is optional.
 
 ```python
 from catelib.datasets import composite
 from catelib.data import split_data
-from catelib.methods.s_learner import SLearner
+from catelib.methods.static.neural.s_learner import SLearner
 from catelib.tuning import tune
 
 data = composite(n=2000, treatment_types=('binary', 'continuous'),

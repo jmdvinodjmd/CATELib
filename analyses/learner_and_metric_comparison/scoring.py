@@ -246,3 +246,28 @@ def ranked_scores(scores):
                                winners.loc[positive, "best_test_root_pehe"])
     ]
     return scores.drop(columns="loss"), winners.drop(columns="loss")
+
+
+def binary_test_scores(train, test, *, assignment_probability):
+    """Construct evaluation DR scores using training-only arm regressions."""
+    X, y, t = train
+    X_test, y_test, t_test = test
+    means = []
+    for arm in (0, 1):
+        rows = t[:, 0] == arm
+        regression = make_pipeline(PolynomialFeatures(2, include_bias=False), Ridge())
+        means.append(regression.fit(X[rows], y[rows, 0]).predict(X_test))
+    propensity = np.broadcast_to(assignment_probability, len(X_test))
+    return selection.weighted_pseudo_outcome(
+        y_test[:, 0], t_test[:, 0], propensity, mu0=means[0], mu1=means[1])
+
+
+def saved_binary_effect(folder, X_test):
+    """Read effect predictions at 1 versus 0 for the given test patients."""
+    with np.load(Path(folder) / "evaluation_predictions.npz") as arrays:
+        if not np.array_equal(arrays["X_test"], X_test):
+            raise ValueError("The saved predictions and test rows do not match.")
+        actions = arrays["interventions"][:, 0]
+        control, treated = (np.flatnonzero(actions == arm)[0] for arm in (0, 1))
+        predictions = arrays["effect"] if "effect" in arrays else arrays["prediction"]
+        return predictions[treated, :, 0] - predictions[control, :, 0]

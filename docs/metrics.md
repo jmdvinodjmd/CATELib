@@ -1,5 +1,7 @@
 # Evaluation metrics
 
+[API reference](api/metrics.md)
+
 Metric functions accept arrays and can be called directly with predictions from
 any estimator. For scalar causal scores, pass one outcome and one contrast at
 a time. Supply nuisance predictions from a separate fitting split or from
@@ -119,3 +121,12 @@ credited as references for benchmark conventions.
 - Machlanski, Samothrakis and Clarke (Machine Learning 2026).
   [Paper, §4.2 and Appendix A](https://doi.org/10.1007/s10994-026-07140-9) ·
   [Experiment repository](https://github.com/misoc-mml/hyperparam-sensitivity)
+
+## Held-out calibration and ranking
+
+For a discrete contrast with valid, held-out DR scores,
+`grouped_calibration` reports group effects and pointwise intervals.
+`targeting_curve` reports the TOC curve, AUTOC and its half-sample
+interval, with an optional paired ranking comparison. These metrics
+complement the Mahajan Qini benchmark. [API reference](api/metrics.md#catelibmetricsvalidation) ·
+[RATE paper](https://doi.org/10.1080/01621459.2024.2393466)

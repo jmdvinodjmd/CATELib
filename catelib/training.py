@@ -111,6 +111,8 @@ def fit_estimator(estimator, X, Y, treatment, validation_data=None,
         estimator.history_ = []
         for epoch in range(estimator.max_epochs):
             estimator.network_.train()
+            if hasattr(estimator.network_, "set_epoch"):
+                estimator.network_.set_epoch(epoch)
             order = rng.permutation(len(X))
             for start in range(0, len(X), estimator.batch_size):
                 index = torch.as_tensor(order[start:start + estimator.batch_size], device=device)

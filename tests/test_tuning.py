@@ -3,8 +3,8 @@ import numpy as np
 import pytest
 from sklearn.base import BaseEstimator
 from catelib.tuning import _search as tune, validation_score
-from catelib.methods.s_learner import SLearner
-from catelib.methods.t_learner import TLearner
+from catelib.methods.static.neural.s_learner import SLearner
+from catelib.methods.static.meta.t_learner import TLearner
 
 
 class ConstantEstimator(BaseEstimator):

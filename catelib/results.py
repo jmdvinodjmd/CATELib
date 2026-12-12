@@ -57,6 +57,29 @@ def save_model(path, model):
     write_json(path.with_suffix('.json'), {'sha256': file_hash(path)})
 
 
+# Saved models from before the method packages were reorganized use these
+# pickle module names. New code imports the classes from their canonical paths.
+_LEGACY_MODEL_MODULES = {
+    "catelib.methods.base": "catelib.methods.static.neural.base",
+    "catelib.methods.cihsi_net": "catelib.methods.static.neural.cihsi_net",
+    "catelib.methods.cisi_net": "catelib.methods.static.neural.cisi_net",
+    "catelib.methods.compositional_regression": "catelib.methods.static.structured.compositional_regression",
+    "catelib.methods.deconfounder": "catelib.methods.static.neural.deconfounder",
+    "catelib.methods.dr_learner": "catelib.methods.static.meta.dr_learner",
+    "catelib.methods.h_learner": "catelib.methods.static.neural.h_learner",
+    "catelib.methods.holistic_features": "catelib.methods.static.structured.holistic_features",
+    "catelib.methods.independent_outcomes": "catelib.methods.static.meta.independent_outcomes",
+    "catelib.methods.ncore": "catelib.methods.static.neural.ncore",
+    "catelib.methods.s_learner": "catelib.methods.static.neural.s_learner",
+    "catelib.methods.scp": "catelib.methods.static.neural.scp",
+    "catelib.methods.sklearn_s_learner": "catelib.methods.static.meta.sklearn_s_learner",
+    "catelib.methods.t_learner": "catelib.methods.static.meta.t_learner",
+    "catelib.methods.tarnet": "catelib.methods.static.neural.tarnet",
+    "catelib.methods.tece_vae": "catelib.methods.static.neural.tece_vae",
+    "catelib.methods.vsr": "catelib.methods.static.neural.vsr",
+}
+
+
 def load_model(path):
     """Load only locally produced trusted checkpoints with matching checksums."""
     path = Path(path)
@@ -68,7 +91,20 @@ def load_model(path):
             return None
     except (ValueError, KeyError):
         return None
-    return joblib.load(path)
+    try:
+        return joblib.load(path)
+    except ModuleNotFoundError as error:
+        if error.name not in _LEGACY_MODEL_MODULES:
+            raise
+        from importlib import import_module
+        import sys
+
+        # A single checkpoint may contain several old module paths, including
+        # both a wrapper and its nested estimator.
+        for old, canonical in _LEGACY_MODEL_MODULES.items():
+            if old not in sys.modules:
+                sys.modules[old] = import_module(canonical)
+        return joblib.load(path)
 
 
 def finish_model(folder, name, status):

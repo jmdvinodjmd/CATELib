@@ -108,3 +108,14 @@ CATELib adapts the CausalPFN TabDPT architecture and checkpoint parameter
 layout for its own PyTorch implementation. See [the authors' repository](https://github.com/vdblm/CausalPFN)
 and [the CausalPFN license](LICENSE-CausalPFN). CATELib uses its own episode
 training and inference workflow. Model weights are obtained separately.
+
+## HyperITE and adversarial de-confounding
+
+The HyperITE learners follow Chauhan et al. (AISTATS 2024) and reference
+the [MIT-licensed HyperITE repository](https://github.com/jmdvinodjmd/HyperITE).
+SNet+ and DRCFR+ were implemented from the architecture and objectives in
+[Chauhan et al. (AISTATS 2023)](https://proceedings.mlr.press/v206/chauhan23a.html),
+which links the [Code Ocean capsule](https://codeocean.com/capsule/1529546).
+The MIT-licensed SNet+ capsule export (copyright
+2023 Vinod Kumar Chauhan) was also used as a reference for checking SNet+ and its reversal schedule. The implementations use
+CATELib's training loop.

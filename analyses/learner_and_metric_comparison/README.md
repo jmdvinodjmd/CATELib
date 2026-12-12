@@ -56,3 +56,11 @@ To plot a completed shell run again:
 ```bash
 bash analyses/learner_and_metric_comparison/study.sh --report-only path/to/study-folder
 ```
+
+## Held-out calibration and ranking
+
+The single-binary scenario also exports `binary_calibration.csv`,
+`binary_toc.csv`, and `binary_autoc.csv`, with PDF and PNG figures.
+The report uses the known randomisation probability and fits outcome
+nuisances on the training split. Intervals are reported per fitted seed.
+See the [validation API](../../docs/api/metrics.md#catelibmetricsvalidation).

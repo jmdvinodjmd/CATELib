@@ -17,6 +17,11 @@ import numpy as np
 from sklearn.base import clone
 
 from catelib.methods.static.neural.h_learner import HLearner
+from catelib.methods.static.neural.adversarial import DRCFRPlus, SNetPlus
+from catelib.methods.static.neural.hyperite import (
+    HyperDRLearnerPartial, HyperMitNet, HyperRALearner, HyperSLearner,
+    HyperSNet, HyperTARNet, HyperTLearner,
+)
 from catelib.methods.static.neural.s_learner import SLearner
 from catelib.methods.static.meta.sklearn_s_learner import SklearnSLearner
 from catelib.methods.static.meta.independent_outcomes import IndependentOutcomes
@@ -45,6 +50,10 @@ from catelib.tuning import tune as tune_estimator
 from catelib.results import experiment_folder, save_evaluation, completed_model
 
 METHODS = {
+    'drcfr-plus': DRCFRPlus, 'snet-plus': SNetPlus,
+    'hyper-s': HyperSLearner, 'hyper-t': HyperTLearner, 'hyper-tarnet': HyperTARNet,
+    'hyper-mitnet': HyperMitNet, 'hyper-snet': HyperSNet,
+    'hyper-ra': HyperRALearner, 'hyper-dr': HyperDRLearnerPartial,
     'x-learner': XLearner, 'r-learner': RLearner, 'causal-forest': CausalForest,
     'causal-forest-dml': CausalForestDML, 'causal-pfn': CausalPFN, 'dc-net': DCNet,
     's': SLearner, 'sklearn-s': SklearnSLearner, 'ridge': CompositionalRegression,
