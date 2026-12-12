@@ -37,8 +37,9 @@ dr = weighted_pseudo_outcome(y_val, t_val, propensity, mu0=mu0, mu1=mu1)
 score = proxy_loss(effect, dr)
 ```
 
-The [metric comparison example](../analyses/metric_comparison/README.md)
-shows how these criteria rank a shared set of models.
+The [learner and metric comparison](../analyses/learner_and_metric_comparison/README.md) shows how
+these criteria rank the same learners and how the selected learners perform
+on held-out test patients.
 
 ## Mahajan et al. metric variants
 

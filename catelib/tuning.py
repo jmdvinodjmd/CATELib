@@ -57,6 +57,18 @@ def _search(estimator, X, Y, T, validation_data, parameter_grid, *, cache_dir=No
     if Yv.ndim == 1:
         Yv = Yv[:, None]
     kinds = estimator.get_params().get('outcome_types') or ('continuous',)*Y.shape[1]
+    if scoring == "r_loss":
+        from sklearn.ensemble import GradientBoostingRegressor
+        from sklearn.linear_model import LogisticRegression
+
+        t, tv = np.asarray(T).reshape(len(X), -1), np.asarray(Tv).reshape(len(Xv), -1)
+        if t.shape[1] != 1 or tv.shape[1] != 1 or set(t[:, 0]) != {0, 1} or not np.isin(tv, (0, 1)).all():
+            raise ValueError("R-loss tuning requires one binary treatment and both training arms.")
+        if Y.shape[1] != 1 or not np.isfinite(Y).all() or not np.isfinite(Yv).all():
+            raise ValueError("R-loss tuning requires one fully observed outcome.")
+    elif not getattr(estimator, "supports_outcome_prediction", True):
+        raise ValueError("This estimator returns effects. Select r_loss for a binary contrast.")
+
     if isinstance(parameter_grid, dict) and 'space' in parameter_grid:
         count = max_candidates or parameter_grid.get('n_iter', 100)
         candidates = list(ParameterSampler(parameter_grid['space'], n_iter=count,
@@ -72,6 +84,18 @@ def _search(estimator, X, Y, T, validation_data, parameter_grid, *, cache_dir=No
     # Fail configuration mistakes before doing any expensive fits.
     for parameters in candidates:
         clone(estimator).set_params(**parameters)
+    backend_versions = {}
+    if hasattr(estimator, "checkpoint_identity"):
+        backend_versions["checkpoint_sha256"] = estimator.checkpoint_identity()
+    package = getattr(estimator, "backend_package", None)
+    if package is not None:
+        from importlib.metadata import version
+        try:
+            backend_versions[package] = version(package)
+        except ModuleNotFoundError as exc:
+            raise ImportError(f"This estimator requires {package}. See docs/learners.md.") from exc
+        if hasattr(estimator, "backend_identity"):
+            backend_versions.update(estimator.backend_identity())
     scope = None
     if cache_dir is not None:
         inputs = []
@@ -80,7 +104,7 @@ def _search(estimator, X, Y, T, validation_data, parameter_grid, *, cache_dir=No
             inputs.append(dict(shape=array.shape, dtype=str(array.dtype),
                                sha256=hashlib.sha256(array.tobytes()).hexdigest()))
         identity = dict(inputs=inputs, estimator=type(estimator).__module__+"."+type(estimator).__qualname__,
-                        base_parameters=estimator.get_params(deep=True), source=source_identity(),
+                        base_parameters=estimator.get_params(deep=True), source=source_identity(), backend=backend_versions,
                         scoring=scoring if isinstance(scoring,str) else scoring.__module__+'.'+scoring.__qualname__)
         scope = Path(cache_dir)/digest(identity)[:24]
         write_json(scope/'identity.json', identity)
@@ -92,6 +116,7 @@ def _search(estimator, X, Y, T, validation_data, parameter_grid, *, cache_dir=No
                 progress('tuning', len(candidates), len(candidates), 'cached search')
                 return model, [dict(r, reused=True) for r in complete['records']]
     best, best_score, records = None, float('inf'), []
+    score_nuisances = None
     for index, parameters in enumerate(candidates):
         progress('tuning', index, len(candidates), f'candidate {index+1} running')
         trial = scope/digest(parameters)[:24] if scope is not None else None
@@ -111,13 +136,23 @@ def _search(estimator, X, Y, T, validation_data, parameter_grid, *, cache_dir=No
             start = time.perf_counter()
             try:
                 candidate.fit(X, Y, treatment=T, validation_data=(Xv, Yv, Tv))
-                prediction = candidate.predict(Xv, treatment=Tv)
-                if scoring == 'factual_loss':
-                    score, per_outcome = validation_score(prediction, Y, Yv, kinds)
+                if scoring == 'r_loss':
+                    from catelib.metrics.selection import residual_loss
+                    if score_nuisances is None:
+                        mean = GradientBoostingRegressor(random_state=0).fit(X, Y[:, 0]).predict(Xv)
+                        propensity = LogisticRegression().fit(X, t[:, 0]).predict_proba(Xv)[:, 1]
+                        score_nuisances = mean, propensity
+                    contrast = candidate.effect(Xv, treatment=[1], reference=[0])[:, 0]
+                    score = residual_loss(contrast, Yv[:, 0], tv[:, 0], *score_nuisances)
+                    per_outcome = [score]
                 else:
-                    score, per_outcome = float(scoring(prediction, Y, Yv, kinds)), []
-                    if not np.isfinite(score):
-                        raise ValueError('Scorer returned a nonfinite loss.')
+                    prediction = candidate.predict(Xv, treatment=Tv)
+                    if scoring == 'factual_loss':
+                        score, per_outcome = validation_score(prediction, Y, Yv, kinds)
+                    else:
+                        score, per_outcome = float(scoring(prediction, Y, Yv, kinds)), []
+                if not np.isfinite(score):
+                    raise ValueError('Scorer returned a nonfinite loss.')
                 record = dict(parameters=parameters, score=score, per_outcome_scores=per_outcome,
                               status='ok', fit_seconds=time.perf_counter()-start)
                 if trial is not None:
@@ -167,7 +202,8 @@ def tune(estimator, *, param_space, train, validation, strategy="random",
     random searches sample n_trials, using sklearn distributions/list semantics.
     Lists of dictionaries express conditional spaces. Nested sklearn parameters
     (e.g. estimator__hidden_sizes) are passed directly to set_params. Scoring is
-    factual_loss or a callable(prediction, training_Y, validation_Y, outcome_types)
+    factual_loss, r_loss for a fully observed binary treatment contrast,
+    or a callable(prediction, training_Y, validation_Y, outcome_types)
     returning a scalar loss to minimise. Saved callable searches require a stable
     module-level callable (not a lambda), and record its implementation hash.
     Selection returns the fitted validation-selected candidate without silently
@@ -176,8 +212,8 @@ def tune(estimator, *, param_space, train, validation, strategy="random",
     """
     if strategy not in ('grid', 'random'):
         raise ValueError('Supported search strategies are grid and random; Bayesian is not implemented yet.')
-    if not callable(scoring) and scoring != 'factual_loss':
-        raise ValueError('scoring must be factual_loss or a callable loss.')
+    if not callable(scoring) and scoring not in ('factual_loss', 'r_loss'):
+        raise ValueError('scoring must be factual_loss, r_loss or a callable loss.')
     if n_trials < 1:
         raise ValueError('n_trials must be positive.')
     if callable(scoring) and save_dir is not None:

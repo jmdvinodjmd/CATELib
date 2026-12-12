@@ -16,21 +16,28 @@ import time
 import numpy as np
 from sklearn.base import clone
 
-from catelib.methods.h_learner import HLearner
-from catelib.methods.s_learner import SLearner
-from catelib.methods.sklearn_s_learner import SklearnSLearner
-from catelib.methods.independent_outcomes import IndependentOutcomes
-from catelib.methods.t_learner import TLearner
-from catelib.methods.compositional_regression import CompositionalRegression
-from catelib.methods.deconfounder import Deconfounder
-from catelib.methods.vsr import VSR
-from catelib.methods.scp import SCP
-from catelib.methods.cisi_net import CISINet
-from catelib.methods.cihsi_net import CIHSINet
-from catelib.methods.ncore import NCoRE
-from catelib.methods.tece_vae import TECEVAE
-from catelib.methods.dr_learner import DRLearner
-from catelib.methods.tarnet import TARNet
+from catelib.methods.static.neural.h_learner import HLearner
+from catelib.methods.static.neural.s_learner import SLearner
+from catelib.methods.static.meta.sklearn_s_learner import SklearnSLearner
+from catelib.methods.static.meta.independent_outcomes import IndependentOutcomes
+from catelib.methods.static.meta.t_learner import TLearner
+from catelib.methods.static.structured.compositional_regression import CompositionalRegression
+from catelib.methods.static.neural.deconfounder import Deconfounder
+from catelib.methods.static.neural.vsr import VSR
+from catelib.methods.static.neural.scp import SCP
+from catelib.methods.static.neural.cisi_net import CISINet
+from catelib.methods.static.neural.cihsi_net import CIHSINet
+from catelib.methods.static.neural.ncore import NCoRE
+from catelib.methods.static.neural.tece_vae import TECEVAE
+from catelib.methods.static.meta.dr_learner import DRLearner
+from catelib.methods.static.neural.tarnet import TARNet
+from catelib.methods.static._inputs import validate_treatment
+from catelib.methods.static.meta.x_learner import XLearner
+from catelib.methods.static.meta.r_learner import RLearner
+from catelib.methods.static.trees.causal_forest import CausalForest
+from catelib.methods.static.trees.causal_forest_dml import CausalForestDML
+from catelib.methods.static.foundation.causal_pfn import CausalPFN
+from catelib.methods.static.neural.dc_net import DCNet
 from catelib.datasets import composite, diabetes
 from catelib.data import Dataset, split_data
 from catelib.metrics.effects import evaluate, evaluate_interactions, evaluate_policy
@@ -38,6 +45,8 @@ from catelib.tuning import tune as tune_estimator
 from catelib.results import experiment_folder, save_evaluation, completed_model
 
 METHODS = {
+    'x-learner': XLearner, 'r-learner': RLearner, 'causal-forest': CausalForest,
+    'causal-forest-dml': CausalForestDML, 'causal-pfn': CausalPFN, 'dc-net': DCNet,
     's': SLearner, 'sklearn-s': SklearnSLearner, 'ridge': CompositionalRegression,
     'xs': partial(IndependentOutcomes, estimator=SLearner()),
     't': partial(TLearner, estimator=SLearner()),
@@ -53,7 +62,6 @@ METHODS = {
 METHODS.update(h=HLearner, xh=partial(IndependentOutcomes, estimator=HLearner()))
 
 DATASETS = {'composite': composite, 'diabetes': diabetes}
-BINARY_ONLY = {'t','vsr','scp','scp-s','cisi','cihsi','ncore','tece','tece-marginal','dr','tarnet','cfr'}
 
 
 def effects(model, data, X, interventions, reference, options):
@@ -117,8 +125,6 @@ def run(*, method, dataset='composite', dataset_params=None, split=None,
     data = DATASETS[dataset](data_seed=data_seed, **(dataset_params or {})) if isinstance(dataset,str) else dataset
     if not isinstance(data,Dataset):
         raise TypeError('Dataset providers must return Dataset.')
-    if method in BINARY_ONLY and 'continuous' in data.treatment_types:
-        raise ValueError(f'{method} supports binary interventions only.')
     unknown = set(metrics)-METRICS.keys()
     if unknown:
         raise ValueError(f'Unknown metrics: {unknown}')
@@ -135,6 +141,7 @@ def run(*, method, dataset='composite', dataset_params=None, split=None,
         train=(X,np.where(mask,np.nan,Y),T)
     base = make_estimator(method, outcome_types=data.outcome_types, parameters=parameters, training=training,
                           seed=(tuning or {}).get('model_seed',0))
+    validate_treatment(base, data.treatment, kinds=data.treatment_types)
     folder=experiment_folder(output,method=method,dataset=dataset,data_seed=data_seed,
                              train=train,validation=validation,test=test,estimator=base,
                              tuning=tuning,evaluation=evaluation,metrics=metrics,scenario=scenario)
@@ -227,8 +234,8 @@ def run_holistic(config, config_path, *, profile='paper', dataset='synthetic',
     from sklearn.model_selection import train_test_split
     from sklearn.linear_model import LinearRegression
     from sklearn.ensemble import GradientBoostingRegressor
-    from catelib.methods.sklearn_s_learner import SklearnSLearner
-    from catelib.methods.holistic_features import HolisticFeatures
+    from catelib.methods.static.meta.sklearn_s_learner import SklearnSLearner
+    from catelib.methods.static.structured.holistic_features import HolisticFeatures
     from catelib.policies import BackgroundInterventionModel
     from catelib.metrics.holistic import evaluate_holistic
     from catelib.results import policy_result_folder, save_policy_result, write_json

@@ -103,6 +103,7 @@ def report_results(folder, *, scenario, expected_methods, expected_seeds, show=F
 
     if not results.empty:
         effects = results[results.metric=='effects'].copy()
+        effects['mean_mse'] = pd.to_numeric(effects['mean_mse'])
         effects['contrast'] = effects['intervention'].map(json.dumps)
         effects['supported'] = effects['cate_mse'].notna() & effects['status'].eq('ok')
         coverage = effects.groupby(['method','seed','outcome']).agg(
@@ -129,6 +130,8 @@ def report_results(folder, *, scenario, expected_methods, expected_seeds, show=F
             display(per_seed.groupby(['method','outcome'])[['cate_mse','mean_mse']].agg(['mean','std']))
             for outcome, rows in per_seed.groupby('outcome'):
                 for metric in ('cate_mse','mean_mse'):
+                    if not rows[metric].notna().any():
+                        continue
                     ax = plot_comparison(rows, metric=metric)
                     ax.set_title(f'Outcome {int(outcome)}: common-contrast {metric}')
                     ax.figure.savefig(OUTPUT/f'outcome-{int(outcome)}-{metric}.png', dpi=150)

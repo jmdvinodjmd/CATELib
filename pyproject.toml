@@ -9,7 +9,9 @@ description = "A library for personalised causal effect estimation"
 license = {file = "LICENSE"}
 authors = [{name = "Vinod Kumar Chauhan"}]
 requires-python = ">=3.11"
-dependencies = ["numpy", "scipy", "scikit-learn", "torch", "POT", "joblib", "pandas", "matplotlib"]
+dependencies = [
+    "numpy", "scipy", "scikit-learn", "torch", "POT", "joblib", "pandas", "matplotlib",
+]
 
 [project.optional-dependencies]
 notebooks = ["ipykernel"]
@@ -19,7 +21,7 @@ dev = ["pytest"]
 catelib = "catelib.run:main"
 
 [tool.setuptools]
-license-files = ["LICENSE", "THIRD_PARTY_NOTICES.md"]
+license-files = ["LICENSE", "THIRD_PARTY_NOTICES.md", "LICENSE-CausalPFN"]
 
 [tool.setuptools.packages.find]
 include = ["catelib*"]

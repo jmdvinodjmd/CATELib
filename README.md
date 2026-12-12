@@ -121,7 +121,7 @@ yet implemented. See [the tuning guide](docs/quickstart.md).
 
 ## Included methods
 
-There are **19 named methods/variants**. They are documented implementations and
+CATELib includes **25 named methods and variants**. They are documented implementations and
 adaptations, rather than a claim of exact numerical reproduction of every paper.
 References and limitations are included in their source modules.
 
@@ -134,34 +134,32 @@ The names `xs` and `xh` refer to independent-outcome wrappers, not the imputed-e
 X-learner. Restrictions beyond treatment type still apply; inspect the relevant
 [module](catelib/methods) before using a method on a new dataset.
 
-## Run a complete example
+CATELib implements X-learner, R-learner, an honest causal forest and a
+cross-fitted causal forest directly. The PyTorch PFN can load the released
+CausalPFN weights or train from scratch. See the [learner guide](docs/learners.md)
+for treatment compatibility, checkpoint setup and training examples.
 
-### Small comparison of all methods
+## Learner and Metric Comparison
 
-```bash
-bash analyses/method_comparison/study.sh
-```
+The [notebook](analyses/learner_and_metric_comparison/learner_and_metric_comparison.ipynb)
+compares compatible learners across binary, continuous-dose and mixed
+intervention scenarios. It presents complete validation and test score tables
+by learner. The plots compare test root-PEHE, policy regret, factual MSE and
+ATE error, and selected validation metrics for the single binary intervention.
 
-This runs **one dataset scenario** with 240 patients, 3 features, two binary
-interventions and two outcomes. All 18 methods, including H-learner, participate.
-Each method gets a small tuning search, followed by two evaluation initialization
-seeds. The script trains, evaluates and generates final CSV tables and PNG figures.
-
-Alternatively, open [the complete comparison notebook](analyses/method_comparison/analysis.ipynb),
-set `RUN_EXPERIMENTS = True`, and run its cells. The notebook constructs and fits
-estimators directly and includes the final reporting step. It does not require
-running the shell script first. With `RUN_EXPERIMENTS = False`, it loads saved results.
-
-Results are saved under `results/method_comparison/`; reports are under
-`results/method_comparison/reports/binary/`. Comparisons include per-outcome CATE
-and conditional-mean errors, interaction errors, oracle policy value/regret,
-intervention coverage, tuning costs and evaluation fit times.
-
-To regenerate tables and figures without fitting:
+Follow the [setup and results guide](analyses/learner_and_metric_comparison/README.md)
+to run the notebook. The shell workflow runs independently from the repository
+root.
 
 ```bash
-uv run python -m catelib.run --config analyses/method_comparison/config.json --report-only
+bash analyses/learner_and_metric_comparison/study.sh
 ```
+
+These examples use small architectures and limited searches for quick
+inspection. Initialization seeds share the same patients. Oracle policy
+metrics use simulation truth over a finite intervention grid.
+
+## Other analyses
 
 ### Smaller mixed-intervention example
 

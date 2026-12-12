@@ -1,0 +1,1 @@
+"""CATELib static meta methods."""

@@ -9,6 +9,20 @@ def evaluate(model, dgp, X, interventions, reference, holdout_pattern=None, allo
     Effects are relative to the same reference vector for every patient. These
     are squared CATE errors, not errors against sampled binary/noisy outcomes.
     """
+    if not getattr(model, "supports_outcome_prediction", True):
+        binary = [j for j, kind in enumerate(dgp.treatment_types) if kind == "binary"]
+        reference_truth = dgp.mean(X, reference)
+        rows = []
+        for action in np.asarray(interventions):
+            truth = dgp.mean(X, action) - reference_truth
+            error = (model.effect(X, treatment=action, reference=reference) - truth)**2
+            held_out = holdout_pattern is not None and np.array_equal(action[binary], holdout_pattern)
+            for outcome, mse in enumerate(error.mean(axis=0)):
+                rows.append(dict(intervention=action.tolist(), outcome=outcome,
+                                 withheld_pattern=bool(held_out),
+                                 is_reference=bool(np.array_equal(action, reference)),
+                                 status="ok", reason="", mean_mse=None, cate_mse=float(mse)))
+        return rows
     try:
         reference_prediction = model.predict(X, treatment=reference)
     except ValueError:
@@ -59,7 +73,10 @@ def evaluate_interactions(model, dgp, X, reference, active_levels):
             if second:
                 intervention[b] = active_levels[b]
             sign = (-1)**(2-first-second)
-            estimated = estimated + sign*model.predict(X, treatment=intervention)
+            value = (model.predict(X, treatment=intervention)
+                     if getattr(model, "supports_outcome_prediction", True)
+                     else model.effect(X, treatment=intervention, reference=reference))
+            estimated = estimated + sign*value
             truth = truth + sign*dgp.mean(X, intervention)
         for j in range(truth.shape[1]):
             rows.append(dict(component_a=a, component_b=b, outcome=j,
@@ -75,7 +92,12 @@ def evaluate_policy(model, dgp, X, interventions, utility_weights, treatment_cos
     costs = np.zeros(len(dgp.treatment_types)) if treatment_costs is None else np.asarray(treatment_costs, float)
     if costs.shape != (len(dgp.treatment_types),):
         raise ValueError('One treatment cost per component is required.')
-    predicted = np.column_stack([model.predict(X, treatment=t) @ weights - t @ costs for t in interventions])
+    if getattr(model, "supports_outcome_prediction", True):
+        values = [model.predict(X, treatment=t) for t in interventions]
+    else:
+        values = [model.effect(X, treatment=t, reference=interventions[0]) for t in interventions]
+    predicted = np.column_stack([value @ weights - t @ costs
+                                 for value, t in zip(values, interventions)])
     truth = np.column_stack([dgp.mean(X, t) @ weights - t @ costs for t in interventions])
     choice = predicted.argmax(1)
     value = truth[np.arange(len(X)), choice]

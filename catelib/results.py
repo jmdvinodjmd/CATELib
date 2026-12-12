@@ -124,6 +124,17 @@ def experiment_folder(output, *, method, dataset, data_seed, train, validation,
                     data=arrays,data_seed=data_seed,parameters=estimator.get_params(deep=True),
                     tuning=tuning,evaluation=evaluation,metrics=list(metrics),scenario=scenario,
                     source=source_identity(),versions=dict(numpy=np.__version__,sklearn=sklearn.__version__,torch=torch.__version__))
+    if hasattr(estimator, "checkpoint_identity"):
+        identity["checkpoint_sha256"] = estimator.checkpoint_identity()
+    package = getattr(estimator, "backend_package", None)
+    if package is not None:
+        from importlib.metadata import version
+        try:
+            identity["versions"][package] = version(package)
+        except ModuleNotFoundError as exc:
+            raise ImportError(f"This estimator requires {package}. See docs/learners.md.") from exc
+        if hasattr(estimator, "backend_identity"):
+            identity["backend"] = estimator.backend_identity()
     folder=Path(output)/scenario/method/digest(identity)[:20]
     write_json(folder/'identity.json',identity)
     return folder
@@ -152,20 +163,29 @@ def save_evaluation(folder, *, model, data, splits, interventions, reference,
     queries=np.unique(np.asarray(queries),axis=0)
     predictions=np.full((len(queries),len(X),Y.shape[1]),np.nan)
     unsupported=[]
-    for i,q in enumerate(queries):
-        try:predictions[i]=model.predict(X,treatment=q)
+    effect_arrays = {}
+    if not getattr(model, "supports_outcome_prediction", True):
+        effect_arrays = dict(effect=np.stack([model.effect(X, treatment=q, reference=reference)
+                                              for q in queries]),
+                             effect_reference=np.asarray(reference))
+        factual = np.full(Y.shape, np.nan)
+    else:
+        for i,q in enumerate(queries):
+            try:predictions[i]=model.predict(X,treatment=q)
+            except ValueError as error:
+                if method not in ('t','dr','tarnet','cfr'):raise
+                unsupported.append(dict(intervention=q.tolist(),reason=str(error)))
+        try:
+            factual = model.predict(X, treatment=T)
         except ValueError as error:
-            if method not in ('t','dr','tarnet','cfr'):raise
-            unsupported.append(dict(intervention=q.tolist(),reason=str(error)))
-    truth={} if data.truth is None else dict(truth=np.stack([data.truth.mean(X,q) for q in queries]))
-    try:factual=model.predict(X,treatment=T)
-    except ValueError:
-        if method not in ('t','dr','tarnet','cfr'):raise
-        factual=np.full_like(Y,np.nan)
+            if method not in ('t','dr','tarnet','cfr'):
+                raise
+            factual = np.full(Y.shape, np.nan)
+    truth = {} if data.truth is None else dict(truth=np.stack([data.truth.mean(X, q) for q in queries]))
     save_model(folder/'evaluation_model.joblib',model)
     np.savez_compressed(folder/'evaluation_predictions.npz',factual=factual,
                         prediction=predictions,interventions=queries,reference=reference,
-                        policy_interventions=interventions,X_test=X,test_indices=splits['test'],**truth)
+                        policy_interventions=interventions,X_test=X,test_indices=splits['test'],**truth,**effect_arrays)
     write_json(folder/'evaluation_metrics.json',dict(method=method,scenario=scenario,seed=seed,
                metrics=metrics,fit_seconds=fit_seconds,best_params=best_params,unsupported=unsupported))
     write_json(folder/'evaluation_parameters.json',model.get_params(deep=True))
