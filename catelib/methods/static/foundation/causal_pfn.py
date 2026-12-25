@@ -5,6 +5,9 @@ Checkpoint format and model architecture: https://github.com/vdblm/CausalPFN
 CATELib adapts the author's TabDPT architecture for local weights and episodic
 training. It uses full context and a fixed temperature, without the authors'
 retrieval, ensembling or calibration pipeline. See THIRD_PARTY_NOTICES.md.
+
+Earlier TabDPT architecture: https://arxiv.org/abs/2410.18164
+The upstream licence is reproduced in LICENSE-CausalPFN.
 """
 
 import math
@@ -17,6 +20,7 @@ from torch.nn import functional as F
 
 from catelib.results import file_hash
 from .._effect import BinaryEffectEstimator
+from catelib.identification import inputs
 
 
 class _ContextBlock(nn.Module):
@@ -133,7 +137,13 @@ class CausalPFN(BinaryEffectEstimator):
     def _tensor(self, array):
         return torch.as_tensor(array, dtype=torch.float32, device=self.device)
 
-    def fit(self, X, Y, *, treatment, validation_data=None):
+    supported_strategies = ("backdoor",)
+
+    fit = inputs.fit
+    plot_dag = inputs.plot_dag
+    plot_identification = inputs.plot_identification
+
+    def _train(self, X, Y, *, treatment, validation_data=None):
         """Fit from factual episodes, or condition pretrained weights on these rows."""
         X, y, T = self._fit_arrays(X, Y, treatment)
         context = self._tensor(np.column_stack((T, X)))

@@ -15,6 +15,7 @@ from sklearn.model_selection import train_test_split
 from sklearn.utils.validation import check_is_fitted
 from catelib.training import arrays
 from catelib.methods.static.neural.s_learner import SLearner
+from catelib.identification import inputs
 
 
 class IndependentOutcomes(BaseEstimator):
@@ -23,7 +24,13 @@ class IndependentOutcomes(BaseEstimator):
         self.outcome_types = outcome_types
         self.random_state = random_state
 
-    def fit(self, X, Y, *, treatment, validation_data=None):
+    supported_strategies = ("backdoor",)
+
+    fit = inputs.fit
+    plot_dag = inputs.plot_dag
+    plot_identification = inputs.plot_identification
+
+    def _train(self, X, Y, *, treatment, validation_data=None):
         X, Y, T = arrays(X, Y, treatment)
         if validation_data is None:
             train, val = train_test_split(np.arange(len(X)), test_size=0.2,
@@ -41,12 +48,14 @@ class IndependentOutcomes(BaseEstimator):
             model.fit(X, Y[:, j:j+1], treatment=T,
                       validation_data=(Xv, Yv[:, j:j+1], Tv))
             self.models_.append(model)
-        self.history_ = [model.history_ for model in self.models_]
+        self.history_ = [getattr(model, "history_", None) for model in self.models_]
         return self
 
-    def predict(self, X, *, treatment):
+    def predict(self, X=None, *, treatment, data=None):
+        X = inputs.query_features(self, X, data)
         check_is_fitted(self, 'models_')
         return np.concatenate([m.predict(X, treatment=treatment) for m in self.models_], axis=1)
 
-    def effect(self, X, *, treatment, reference):
+    def effect(self, X=None, *, treatment, reference, data=None):
+        X = inputs.query_features(self, X, data)
         return self.predict(X, treatment=treatment) - self.predict(X, treatment=reference)

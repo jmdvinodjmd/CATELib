@@ -1,4 +1,8 @@
-"""Evaluate conditional means and effects on a declared intervention grid."""
+"""Evaluate conditional means and effects on a declared intervention grid.
+
+PEHE and treatment effects: https://proceedings.mlr.press/v70/shalit17a.html
+Joint intervention context: https://arxiv.org/abs/2502.08282
+"""
 import numpy as np
 from itertools import combinations, product
 

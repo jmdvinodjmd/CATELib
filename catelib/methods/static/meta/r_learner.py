@@ -6,6 +6,7 @@ from sklearn.linear_model import LogisticRegression
 from sklearn.model_selection import StratifiedKFold, cross_val_predict
 
 from .._effect import BinaryEffectEstimator
+from catelib.identification import inputs
 
 
 class RLearner(BinaryEffectEstimator):
@@ -19,7 +20,13 @@ class RLearner(BinaryEffectEstimator):
         self.outcome_types = outcome_types
         self.random_state = random_state
 
-    def fit(self, X, Y, *, treatment, validation_data=None):
+    supported_strategies = ("backdoor",)
+
+    fit = inputs.fit
+    plot_dag = inputs.plot_dag
+    plot_identification = inputs.plot_identification
+
+    def _train(self, X, Y, *, treatment, validation_data=None):
         X, y, T = self._fit_arrays(X, Y, treatment)
         t = T[:, 0].astype(int)
         if self.cv < 2 or min(t.sum(), len(t)-t.sum()) < self.cv:

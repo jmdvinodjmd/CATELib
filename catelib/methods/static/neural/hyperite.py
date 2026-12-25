@@ -20,6 +20,7 @@ from catelib.metrics.selection import weighted_pseudo_outcome, x_pseudo_outcome
 from catelib.training import outcome_loss
 from .._effect import BinaryEffectEstimator
 from .adversarial import DRCFRPlus, _BinaryOutcomeLearner, _mlp
+from catelib.identification import inputs
 
 
 class _GeneratedHeads(nn.Module):
@@ -168,7 +169,13 @@ class HyperRALearner(BinaryEffectEstimator):
     def _proxy(self, y, t, mu0, mu1, propensity):
         return x_pseudo_outcome(y, t, mu0, mu1)
 
-    def fit(self, X, Y, *, treatment, validation_data=None):
+    supported_strategies = ("backdoor",)
+
+    fit = inputs.fit
+    plot_dag = inputs.plot_dag
+    plot_identification = inputs.plot_identification
+
+    def _train(self, X, Y, *, treatment, validation_data=None):
         X, y, T = self._fit_arrays(X, Y, treatment)
         t = T[:, 0].astype(int)
         if self.cv < 2 or np.bincount(t).min() < self.cv:

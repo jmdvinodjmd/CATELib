@@ -10,9 +10,15 @@ To reopen a trusted, older CATELib checkpoint, use
 ## Shared methods
 
 ```python
-estimator.fit(X, Y, *, treatment, validation_data=None)
-estimator.predict(X, *, treatment)
-estimator.effect(X, *, treatment, reference)
+# Arrays
+estimator.fit(X, Y, treatment=T, validation_data=validation)
+estimator.predict(X_test, treatment=active)
+estimator.effect(X_test, treatment=active, reference=reference)
+
+# Named columns with a DAG
+estimator.fit(data=train, treatment=["A", "Dose"], outcome="Y", dag=dag)
+estimator.predict(data=test, treatment=active)
+estimator.effect(data=test, treatment=active, reference=reference)
 ```
 
 | Argument | Meaning |
@@ -21,7 +27,17 @@ estimator.effect(X, *, treatment, reference)
 | `Y` | Observed outcomes, normally `(n_patients, n_outcomes)`. Use a column matrix for portable code. Binary outcomes use labels 0 and 1. |
 | `treatment` in `fit` | Observed actions, an array of shape `(n_patients, n_interventions)`. |
 | `treatment`, `reference` in prediction | A shared action `(n_interventions,)` or a patient-specific matrix `(n_patients, n_interventions)`. Treatment columns follow the fitted order. |
-| `validation_data` | Optional tuple `(X_val, Y_val, T_val)` used where the learner supports validation-dependent fitting. |
+| `validation_data` | Optional tuple `(X_val, Y_val, T_val)` or, for named fits, a table with the training columns. Used where the learner supports validation. |
+| `data` | Numeric pandas DataFrame. Supply it instead of positional arrays. After a named fit, prediction selects the required columns in fitted order. |
+| `treatment`, `outcome` in a named fit | Column name or ordered list of names. Treatment values and reference actions belong to prediction queries. |
+| `dag`, `adjustment`, `identification` | Supply a graph, manually specify adjustment names (including an explicit empty list), or reuse a saved identification result. |
+| `personalisation` | Defaults to all eligible baseline features. A narrower target can require marginalisation that the learner cannot perform. |
+
+See [causal identification](identification.md) for the complete role and graph
+options. Inspect `identification_` and `input_schema_` after a named fit.
+Graph-based fits also support `plot_dag()` and `plot_identification()`.
+Effect-only learners support `effect()` without outcome prediction.
+[Post-fit checks](robustness.md) require a named single-outcome backdoor fit.
 
 `fit` returns the fitted estimator. `predict` returns an outcome-mean
 matrix `(n_patients, n_outcomes)`, including probabilities for supported

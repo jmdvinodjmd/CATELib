@@ -94,3 +94,11 @@ Experiment specification: Appendix B and the supplementary notebook
 implementation is anonymised; author and publication details are not assigned here.
 
 Plot labels follow the supplementary figures: “Holistic vs B1 (background)” and “Holistic vs B2” with the fixed context specified. Blue/orange curves and circular markers are consistent across figures. “OIB (value gap)” is the paper’s plot label; the plotted quantities are empirical learned-policy gaps.
+
+
+## Dataset credits
+
+The original studies are [IHDP, ICPSR 9795](https://www.icpsr.umich.edu/web/HMCA/studies/9795)
+and [ACIC 2016, Dorie et al.](https://doi.org/10.1214/18-STS667).
+See the [data and software credits](../../docs/credits.md) for the study-specific
+sources. Cite the actual derived tables you obtain as well as the underlying studies.

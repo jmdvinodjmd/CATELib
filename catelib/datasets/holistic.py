@@ -5,6 +5,10 @@ Paper: https://openreview.net/forum?id=KPrzYB2IEj, Appendix B and
 synthetic and semi-synthetic specifications. Real covariates/actions require
 local CSVs; outcomes are simulated, not clinical causal effects. Paper
 preprocessing scales the full covariate population before splitting.
+
+IHDP study archive: https://www.icpsr.umich.edu/web/HMCA/studies/9795
+ACIC 2016 competition: https://doi.org/10.1214/18-STS667
+The study-specific input formats and source repositories are in docs/credits.md.
 """
 from itertools import combinations
 import numpy as np

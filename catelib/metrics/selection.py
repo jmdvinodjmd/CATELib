@@ -8,6 +8,9 @@ Doutreligne & Varoquaux (2025), Table 1 and App. A.4,
 https://doi.org/10.1093/gigascience/giaf016
 Machlanski et al. (2026), §4.2, https://doi.org/10.1007/s10994-026-07140-9
 Yu & Sun (ICLR 2025), §3, https://arxiv.org/html/2410.07021
+
+Curth and van der Schaar: https://proceedings.mlr.press/v202/curth23b.html
+Reference implementations and benchmark differences are listed in docs/metrics.md.
 """
 
 import numpy as np

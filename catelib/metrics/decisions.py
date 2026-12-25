@@ -3,6 +3,10 @@
 Added for 'Causal AI for Personalised Treatments Needs a Holistic Approach',
 https://openreview.net/forum?id=KPrzYB2IEj, supplementary simulation notebook.
 Learned-policy value gaps can be negative; they are not oracle structural OIB.
+
+Doubly robust policy evaluation: Dudík et al., https://arxiv.org/abs/1103.4601
+Qini conventions: Mahajan et al., https://arxiv.org/abs/2211.01939
+https://github.com/divyat09/cate-estimator-selection/blob/main/causal_estimators/metrics.py
 """
 from collections import Counter
 import numpy as np

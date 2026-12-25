@@ -1,4 +1,8 @@
-"""Losses for observed outcomes. All losses are lower-is-better."""
+"""Losses for observed outcomes. All losses are lower-is-better.
+
+Brier (1950), Verification of Forecasts Expressed in Terms of Probability.
+Scoring rules: Gneiting and Raftery (2007), https://doi.org/10.1198/016214506000001437
+"""
 
 import numpy as np
 

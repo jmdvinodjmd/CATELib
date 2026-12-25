@@ -1,4 +1,9 @@
-"""Dataset providers return factual data and optional simulation truth."""
+"""Dataset providers return factual data and optional simulation truth.
+
+Diabetes covariates from scikit-learn, originally Efron et al. (2004).
+https://scikit-learn.org/stable/modules/generated/sklearn.datasets.load_diabetes.html
+https://doi.org/10.1214/009053604000000067
+"""
 import numpy as np
 from .composite import CompositeDGP
 

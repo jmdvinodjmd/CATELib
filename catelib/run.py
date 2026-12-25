@@ -118,10 +118,12 @@ def make_estimator(method, *, outcome_types, parameters=None, training=None, see
 
 def run(*, method, dataset='composite', dataset_params=None, split=None,
         parameters=None, training=None, tuning=None, seeds=(0,), metrics=('effects',),
-        output='results/default', scenario='default', evaluation=None, data_seed=0):
+        output='results/default', scenario='default', evaluation=None, data_seed=0, causal=None):
     """Tune once, then evaluate fresh fits across seeds on the same patient splits.
 
     dataset may be a registered name or a Dataset holding observational arrays.
+    For a DataFrame, pass causal with resolve_inputs options and lists of
+    treatment_types and outcome_types. The harness uses a single feature matrix.
     No metric requiring counterfactual truth is valid without a truth provider.
     All fits use training patients; validation selects hyperparameters/stopping.
     Returns verified evaluation directories, not an in-memory fitted estimator.
@@ -132,6 +134,21 @@ def run(*, method, dataset='composite', dataset_params=None, split=None,
     torch.set_num_threads(1)
     evaluation = dict(evaluation or {})
     data = DATASETS[dataset](data_seed=data_seed, **(dataset_params or {})) if isinstance(dataset,str) else dataset
+    named = None
+    if causal is not None:
+        from catelib.identification import resolve_inputs
+        options = dict(causal)
+        treatment_types = tuple(options.pop("treatment_types"))
+        outcome_types = tuple(options.pop("outcome_types"))
+        template = make_estimator(method, outcome_types=outcome_types,
+                                  parameters=parameters, training=training)
+        named = resolve_inputs(template, data=data, **options)
+        if any(value is not None for value in (named.W, named.Z, named.M)):
+            raise ValueError("The experiment harness currently accepts only X, Y and T.")
+        if len(outcome_types) != named.Y.shape[1]:
+            raise ValueError("Supply one type per outcome.")
+        data = Dataset(named.X, named.Y, named.T, treatment_types, outcome_types)
+        evaluation["identification"] = named.identification.metadata()
     if not isinstance(data,Dataset):
         raise TypeError('Dataset providers must return Dataset.')
     unknown = set(metrics)-METRICS.keys()
@@ -180,6 +197,9 @@ def run(*, method, dataset='composite', dataset_params=None, split=None,
         model.set_params(**{k:seed for k in model.get_params(deep=True) if k.split('__')[-1]=='random_state'})
         start=time.perf_counter()
         model.fit(*train[:2],treatment=train[2],validation_data=validation)
+        if named is not None:
+            model.identification_ = named.identification
+            model.input_schema_ = named.schema
         elapsed=time.perf_counter()-start
         payload={}
         for name in metrics:
