@@ -9,8 +9,10 @@ direct calls, `fit(X, Y, treatment=T)` takes observed patient rows.
 per patient. The runner also validates the declared `Dataset.treatment_types`.
 Encode categories with valid vectors and query only feasible combinations.
 
-`catelib.methods.static` groups learners by family. The former
-`catelib.methods.<module>` imports and CLI names remain available.
+`catelib.methods.static` groups learners by family. Import classes from the
+modules listed below. Use `catelib.results.load_model` for trusted older
+checkpoints. For DataFrames, see [named fitting and prediction](api/estimators.md#shared-methods)
+and the [worked example](quickstart.md).
 `catelib.methods.longitudinal` is reserved for methods that take patient histories
 and compare treatment sequences.
 
@@ -96,3 +98,5 @@ training script the reversal coefficient becomes negative at the cutoff
 because the conditional switches the exponent to `+1`. CATELib clamps
 progress inside the exponent and retains the intended reversed direction.
 The export contains SNet+. The DRCFR+ implementation follows the paper.
+
+[Named data and causal identification](api/identification.md)

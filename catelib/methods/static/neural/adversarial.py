@@ -27,6 +27,7 @@ def _mlp(inputs, hidden, outputs):
         layers.extend((nn.Linear(inputs, width), nn.ReLU()))
         inputs = width
     return nn.Sequential(*layers, nn.Linear(inputs, outputs))
+from catelib.identification import inputs
 
 
 class _ReverseGradient(torch.autograd.Function):
@@ -44,7 +45,7 @@ class _BinaryOutcomeLearner(NeuralEstimator):
     supported_treatment_types = ("binary",)
     max_treatments = 1
 
-    def fit(self, X, Y, *, treatment, validation_data=None):
+    def _train(self, X, Y, *, treatment, validation_data=None):
         treatment = validate_treatment(self, treatment)
         if len(np.unique(treatment)) != 2:
             raise ValueError("Fit on rows containing both binary treatment arms.")
@@ -53,9 +54,10 @@ class _BinaryOutcomeLearner(NeuralEstimator):
         if validation_data is not None:
             Xv, Yv, Tv = validation_data
             validation_data = Xv, Yv, validate_treatment(self, Tv)
-        return super().fit(X, Y, treatment=treatment, validation_data=validation_data)
+        return super()._train(X, Y, treatment=treatment, validation_data=validation_data)
 
-    def predict(self, X, *, treatment):
+    def predict(self, X=None, *, treatment, data=None):
+        X = inputs.query_features(self, X, data)
         if not np.isin(treatment, (0, 1)).all():
             raise ValueError("Predict with binary actions 0 and 1.")
         return super().predict(X, treatment=treatment)

@@ -35,6 +35,7 @@ def network(inputs, hidden_sizes, outputs):
         inputs = width
     layers.append(nn.Linear(inputs, outputs))
     return nn.Sequential(*layers)
+from catelib.identification import inputs
 
 
 class TaskEmbeddingVAE(nn.Module):
@@ -127,7 +128,7 @@ class TECEVAE(SLearner):
                                 self.hidden_sizes, self.latent_dim, self.embedding_dim,
                                 self.outcome_types_, self.prediction_samples, self.random_state, self.inference)
 
-    def fit(self, X, Y, *, treatment, validation_data=None):
+    def _train(self, X, Y, *, treatment, validation_data=None):
         if not np.isin(treatment, [0, 1]).all():
             raise ValueError('TECE-VAE requires binary treatment components.')
         if not np.isfinite(Y).all() or (validation_data is not None and not np.isfinite(validation_data[1]).all()):
@@ -136,9 +137,10 @@ class TECEVAE(SLearner):
             raise ValueError('prediction_samples must be positive.')
         if self.inference not in ('paper', 'marginal'):
             raise ValueError('inference must be paper or marginal.')
-        return super().fit(X, Y, treatment=treatment, validation_data=validation_data)
+        return super()._train(X, Y, treatment=treatment, validation_data=validation_data)
 
-    def predict(self, X, *, treatment):
+    def predict(self, X=None, *, treatment, data=None):
+        X = inputs.query_features(self, X, data)
         if not np.isin(treatment, [0, 1]).all():
             raise ValueError('TECE-VAE requires binary treatment components.')
         return super().predict(X, treatment=treatment)

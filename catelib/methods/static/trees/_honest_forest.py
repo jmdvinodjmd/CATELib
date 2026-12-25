@@ -1,4 +1,9 @@
-"""Honest trees for conditional local linear treatment moments."""
+"""Honest trees for conditional local linear treatment moments.
+
+Honesty and local estimation follow the causal and generalised forest literature:
+https://doi.org/10.1080/01621459.2017.1319839
+https://doi.org/10.1214/18-AOS1709
+"""
 
 import numpy as np
 from joblib import Parallel, delayed

@@ -17,6 +17,7 @@ from sklearn.linear_model import Ridge
 from sklearn.preprocessing import StandardScaler
 from sklearn.utils.validation import check_is_fitted
 from catelib.training import arrays
+from catelib.identification import inputs
 
 
 class CompositionalRegression(BaseEstimator):
@@ -34,7 +35,13 @@ class CompositionalRegression(BaseEstimator):
         terms = np.column_stack([np.prod(T[:, subset], axis=1) for subset in self.terms_])
         return np.column_stack((X, terms, (X[:, :, None] * terms[:, None, :]).reshape(len(X), -1)))
 
-    def fit(self, X, Y, *, treatment, validation_data=None):
+    supported_strategies = ("backdoor",)
+
+    fit = inputs.fit
+    plot_dag = inputs.plot_dag
+    plot_identification = inputs.plot_identification
+
+    def _train(self, X, Y, *, treatment, validation_data=None):
         X, Y, T = arrays(X, Y, treatment)
         if self.order not in (1, 2):
             raise ValueError('order must be 1 or 2.')
@@ -54,7 +61,8 @@ class CompositionalRegression(BaseEstimator):
             self.models_.append(Ridge(alpha=self.alpha).fit(features[observed], column[observed]))
         return self
 
-    def predict(self, X, *, treatment):
+    def predict(self, X=None, *, treatment, data=None):
+        X = inputs.query_features(self, X, data)
         check_is_fitted(self, 'models_')
         features = self.scaler_.transform(self._features(X, treatment))
         result = np.column_stack([m.predict(features) for m in self.models_])
@@ -63,5 +71,6 @@ class CompositionalRegression(BaseEstimator):
                 result[:, j] = result[:, j].clip(0, 1)
         return result
 
-    def effect(self, X, *, treatment, reference):
+    def effect(self, X=None, *, treatment, reference, data=None):
+        X = inputs.query_features(self, X, data)
         return self.predict(X, treatment=treatment) - self.predict(X, treatment=reference)

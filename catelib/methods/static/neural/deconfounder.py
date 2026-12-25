@@ -23,6 +23,7 @@ from sklearn.model_selection import train_test_split
 from sklearn.utils.validation import check_is_fitted
 from catelib.methods.static.neural.s_learner import SLearner
 from catelib.training import arrays
+from catelib.identification import inputs
 
 
 class Deconfounder(BaseEstimator):
@@ -38,7 +39,13 @@ class Deconfounder(BaseEstimator):
             T = np.broadcast_to(T, (len(X), len(T)))
         return np.column_stack((X, self.pca_.transform(T))), T
 
-    def fit(self, X, Y, *, treatment, validation_data=None):
+    supported_strategies = ("backdoor",)
+
+    fit = inputs.fit
+    plot_dag = inputs.plot_dag
+    plot_identification = inputs.plot_identification
+
+    def _train(self, X, Y, *, treatment, validation_data=None):
         X, Y, T = arrays(X, Y, treatment)
         if validation_data is None:
             a, b = train_test_split(np.arange(len(X)), test_size=0.2, random_state=self.random_state)
@@ -54,10 +61,12 @@ class Deconfounder(BaseEstimator):
         self.history_ = self.model_.history_
         return self
 
-    def predict(self, X, *, treatment):
+    def predict(self, X=None, *, treatment, data=None):
+        X = inputs.query_features(self, X, data)
         check_is_fitted(self, 'model_')
         Xa, T = self._augment(X, treatment)
         return self.model_.predict(Xa, treatment=T)
 
-    def effect(self, X, *, treatment, reference):
+    def effect(self, X=None, *, treatment, reference, data=None):
+        X = inputs.query_features(self, X, data)
         return self.predict(X, treatment=treatment) - self.predict(X, treatment=reference)

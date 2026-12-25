@@ -52,6 +52,7 @@ def transport_cost(a, b, eta=1.0):
     # Contract the four-index GW objective without allocating a 4D tensor.
     structure = ca.square().mean() + cb.square().mean() - 2*(ca @ coupling @ cb.T * coupling).sum()
     return eta*(cross*coupling).sum() + (1-eta)*structure
+from catelib.identification import inputs
 
 
 class BalancedNetwork(nn.Module):
@@ -136,14 +137,21 @@ class CIHSINet(SLearner):
                                self.hidden_sizes, self.representation_dim, self.embedding_dim,
                                self.alpha, self.eta, self.barycenter_size, self.ot_iterations, 'barycenter')
 
-    def fit(self, X, Y, *, treatment, validation_data=None):
+    supported_strategies = ("backdoor",)
+
+    fit = inputs.fit
+    plot_dag = inputs.plot_dag
+    plot_identification = inputs.plot_identification
+
+    def _train(self, X, Y, *, treatment, validation_data=None):
         if not np.isin(treatment, [0, 1]).all():
             raise ValueError('CIHSI/CISI-Net require binary treatment components.')
         if not 0 < self.eta <= 1 or self.alpha < 0 or min(self.barycenter_size, self.ot_iterations) < 1:
             raise ValueError('Invalid balancing settings.')
         return fit_estimator(self, X, Y, treatment, validation_data)
 
-    def predict(self, X, *, treatment):
+    def predict(self, X=None, *, treatment, data=None):
+        X = inputs.query_features(self, X, data)
         if not np.isin(treatment, [0, 1]).all():
             raise ValueError('CIHSI/CISI-Net require binary treatment components.')
         return super().predict(X, treatment=treatment)

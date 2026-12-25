@@ -6,6 +6,10 @@ https://github.com/JSchweisthal/ReliableDosageCombi/blob/f781ab56bb044773ffe559f
 The tensor-product truncated-power basis and dose-varying head follow the
 upstream model. This port vectorizes the basis and uses CATELib's training
 loop. The upstream policy and density networks are separate from this estimator.
+
+Earlier architecture credited by the upstream source: Nie et al., VCNet.
+https://openreview.net/forum?id=RmB-88r9dL
+https://github.com/lushleaf/varying-coefficient-net-with-functional-tr
 """
 
 import torch
@@ -13,6 +17,7 @@ from torch import nn
 
 from .._inputs import validate_treatment
 from .base import NeuralEstimator
+from catelib.identification import inputs
 
 
 class DoseLayer(nn.Module):
@@ -75,11 +80,11 @@ class DCNet(NeuralEstimator):
         self.random_state = random_state
         self.device = device
 
-    def fit(self, X, Y, *, treatment, validation_data=None):
+    def _train(self, X, Y, *, treatment, validation_data=None):
         treatment = validate_treatment(self, treatment)
         if validation_data is not None:
             validate_treatment(self, validation_data[2])
-        return super().fit(X, Y, treatment=treatment, validation_data=validation_data)
+        return super()._train(X, Y, treatment=treatment, validation_data=validation_data)
 
     def _build_network(self):
         if self.outcome_types_ != ("continuous",):
@@ -91,7 +96,8 @@ class DCNet(NeuralEstimator):
         return DoseCombinationNetwork(self.n_features_in_, self.n_treatments_, self.width,
                                       self.head_width, self.degree, self.knots)
 
-    def predict(self, X, *, treatment):
+    def predict(self, X=None, *, treatment, data=None):
+        X = inputs.query_features(self, X, data)
         import numpy as np
         action = np.asarray(treatment, dtype=float)
         validate_treatment(self, action[None, :] if action.ndim == 1 else action)

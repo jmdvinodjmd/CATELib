@@ -10,7 +10,7 @@ license = {file = "LICENSE"}
 authors = [{name = "Vinod Kumar Chauhan"}]
 requires-python = ">=3.11"
 dependencies = [
-    "numpy", "scipy", "scikit-learn", "torch", "POT", "joblib", "pandas", "matplotlib",
+    "networkx>=3.4", "pydot>=3", "numpy", "scipy", "scikit-learn", "torch", "POT", "joblib", "pandas", "matplotlib",
 ]
 
 [project.optional-dependencies]

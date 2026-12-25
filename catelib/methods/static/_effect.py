@@ -5,6 +5,7 @@ from sklearn.base import BaseEstimator
 from sklearn.utils.validation import check_is_fitted
 
 from ._inputs import validate_treatment
+from catelib.identification import inputs
 
 
 class EffectEstimator(BaseEstimator):
@@ -49,7 +50,8 @@ class BinaryEffectEstimator(EffectEstimator):
     supported_treatment_types = ("binary",)
     max_treatments = 1
 
-    def effect(self, X, *, treatment, reference):
+    def effect(self, X=None, *, treatment, reference, data=None):
+        X = inputs.query_features(self, X, data)
         X, treatment, reference = self._queries(X, treatment, reference)
         if not len(X) or not np.any(treatment != reference):
             return np.zeros((len(X), 1))

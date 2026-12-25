@@ -16,6 +16,9 @@ Developed by **Vinod Kumar Chauhan**. Repository: [jmdvinodjmd/CATELib](https://
 > Check each method's assumptions and implementation notes before interpreting
 > results. The package is not validated for clinical or other high-stakes decisions.
 
+[Quickstart](docs/quickstart.md) · [API reference](docs/api/README.md) ·
+[Worked causal analysis](analyses/causal_identification/causal_identification.ipynb)
+
 ## What CATELib supports
 
 - **Simultaneous interventions:** represent a treatment as a vector of binary and/or
@@ -27,12 +30,19 @@ Developed by **Vinod Kumar Chauhan**. Repository: [jmdvinodjmd/CATELib](https://
   sharing across outcomes.
 - **Direct estimator use:** construct a model, call `fit`, then `predict` or `effect`.
   No experiment configuration or runner is required.
+- [**Causal identification**](docs/api/identification.md) accepts a table and a
+  directed acyclic graph (DAG). Inspect the selected adjustment and
+  personalisation variables. Estimation currently supports backdoor adjustment.
+- [**Pre-fit checks**](docs/api/diagnostics.md) examine joint action support,
+  covariate balance, graph implications and missingness. Apply remedies explicitly.
+- [**Post-fit robustness**](docs/api/robustness.md) examines placebo effects,
+  sensitivity to hidden bias and stability of personalised treatment choices.
 - **Shared tuning:** grid and random search over estimator-specific parameters,
   including nested estimators, using training/validation data only.
 - **Repeatable experiments:** explicit patient splits and seeds, saved predictions,
   fitted models, parameters, metrics and resumable completed searches/evaluations.
-- **Two complete workflows:** shell scripts and notebooks independently run the
-  analysis and produce the same saved-result tables and plots.
+- **Example analyses** include a learner comparison with a shell script and a
+  notebook, plus a self-contained notebook on causal identification.
 - **Extensibility:** add a method, dataset or metric without rebuilding the harness.
   Network architecture remains inside each estimator; compatible methods share
   numerical training helpers.
@@ -143,6 +153,13 @@ The binary-treatment catalogue also includes the HyperITE variants, SNet+
 and DRCFR+. The [API reference](docs/api/README.md) gives estimator and metric
 signatures, input and output conventions, and method references.
 
+## Clinical example
+
+The [ACTG 175 analysis](analyses/actg175/actg175.ipynb) compares four randomised
+regimens using three drug indicators. It examines whether the models can
+identify patients with larger CD4 benefits and whether personalised assignments
+improve on a fixed regimen. See the [data and setup guide](analyses/actg175/README.md).
+
 ## Learner and Metric Comparison
 
 The [notebook](analyses/learner_and_metric_comparison/learner_and_metric_comparison.ipynb)
@@ -196,7 +213,10 @@ the specified local CSVs.
 
 ```text
 catelib/
-    methods/        # estimator classes and method-owned architectures
+    identification/ # causal graphs and named inputs
+    assumptions/    # optional pre-fit checks and remedies
+    robustness/     # post-fit sensitivity and stability
+    methods/        # static estimator families and longitudinal extension point
     datasets/       # simulations and dataset providers
     metrics/        # evaluation functions
     training.py     # shared numerical training helpers
@@ -204,12 +224,18 @@ catelib/
     run.py          # single optional runner and CLI
     results.py      # saved artifacts and completion checks
     plotting.py     # shared saved-result reports
-analyses/           # self-contained analyses: shell script + complete notebook
+analyses/           # worked notebooks and study scripts
 extensions/         # small method/dataset/metric extension examples
 docs/               # direct-use and extension guides
 data/               # local data; not required by the generated examples
 results/            # generated outputs; not committed
 ```
+
+The [API reference](docs/api/README.md) documents public signatures, input
+shapes, outputs, treatment support, and method references. The
+[worked notebook](analyses/causal_identification/causal_identification.ipynb)
+shows how to [check the design](docs/api/diagnostics.md), [fit with a DAG](docs/api/identification.md)
+and [assess robustness](docs/api/robustness.md) on held-out patients.
 
 See the [metrics guide](docs/metrics.md) for factual, effect, model selection,
 and policy scores.
@@ -232,16 +258,18 @@ uv run pytest
 
 ## License
 
-CATELib is available under the [MIT License](LICENSE), permitting use,
-modification and redistribution, including commercial use, with the copyright
-and licence notices preserved. See [third-party notices](THIRD_PARTY_NOTICES.md)
-for upstream attribution. Dependencies retain their own licences.
+CATELib's original code is distributed under the [MIT License](LICENSE).
+Retain the [upstream notices](THIRD_PARTY_NOTICES.md) when redistributing
+adapted code. The [CausalPFN licence](LICENSE-CausalPFN) accompanies the
+checkpoint-compatible architecture. External datasets, model weights and
+software dependencies retain their respective terms.
 
 ## Citation
 
-If you use CATELib, please cite the software and the original papers for the
-methods you use. Method references are listed in their source modules, including
-the [H-learner paper](https://arxiv.org/abs/2502.08282).
+Please cite CATELib and the original methods and datasets used in your study.
+See the [research and software credits](docs/credits.md) for papers, data
+providers and reference implementations, including the
+[H-Learner paper](https://arxiv.org/abs/2502.08282).
 
 **Chauhan, Vinod Kumar (2026). CATELib: A Library for Personalised Causal Effect Estimation. GitHub (under development).**
 

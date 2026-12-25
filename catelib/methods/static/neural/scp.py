@@ -22,6 +22,8 @@ Pseudo-outcome probabilities use squared-error regression in stage two and
 are clipped on prediction. Only training patients are augmented. Validation
 uses factual observations only, unlike legacy synthetic-validation selection.
 The S-first-stage variant must be labelled SCP-S in comparative results.
+
+https://proceedings.neurips.cc/paper/2021/hash/c793b3be8f18731f2a4c627fb3c6c63d-Abstract.html
 """
 import numpy as np
 from sklearn.base import BaseEstimator, clone
@@ -32,6 +34,7 @@ from catelib.methods.static.neural.s_learner import SLearner
 import torch
 from torch import nn
 from catelib.training import outcome_loss
+from catelib.identification import inputs
 
 
 class SingleCauseNetwork(nn.Module):
@@ -86,7 +89,13 @@ class SCP(BaseEstimator):
         self.random_state = random_state
         self.first_stage = first_stage
 
-    def fit(self, X, Y, *, treatment, validation_data=None):
+    supported_strategies = ("backdoor",)
+
+    fit = inputs.fit
+    plot_dag = inputs.plot_dag
+    plot_identification = inputs.plot_identification
+
+    def _train(self, X, Y, *, treatment, validation_data=None):
         X, Y, T = arrays(X, Y, treatment)
         if not np.isin(T, [0, 1]).all():
             raise ValueError('SCP-S requires binary treatment components.')
@@ -146,7 +155,8 @@ class SCP(BaseEstimator):
                              outcome=self.model_.history_)
         return self
 
-    def predict(self, X, *, treatment):
+    def predict(self, X=None, *, treatment, data=None):
+        X = inputs.query_features(self, X, data)
         check_is_fitted(self, 'model_')
         if not np.isin(treatment, [0, 1]).all():
             raise ValueError('SCP-S requires binary treatment components.')
@@ -156,5 +166,6 @@ class SCP(BaseEstimator):
                 prediction[:, j] = prediction[:, j].clip(0, 1)
         return prediction
 
-    def effect(self, X, *, treatment, reference):
+    def effect(self, X=None, *, treatment, reference, data=None):
+        X = inputs.query_features(self, X, data)
         return self.predict(X, treatment=treatment)-self.predict(X, treatment=reference)

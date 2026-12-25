@@ -17,6 +17,7 @@ import numpy as np
 import torch
 from torch import nn
 from catelib.methods.static.neural.s_learner import SLearner
+from catelib.identification import inputs
 
 
 class RelationNetwork(nn.Module):
@@ -58,12 +59,13 @@ class NCoRE(SLearner):
     def _build_network(self):
         return RelationNetwork(self.n_features_in_, self.n_treatments_, self.n_outcomes_, self.hidden_sizes)
 
-    def fit(self, X, Y, *, treatment, validation_data=None):
+    def _train(self, X, Y, *, treatment, validation_data=None):
         if not np.isin(treatment, [0, 1]).all():
             raise ValueError('NCoRE requires binary treatments.')
-        return super().fit(X, Y, treatment=treatment, validation_data=validation_data)
+        return super()._train(X, Y, treatment=treatment, validation_data=validation_data)
 
-    def predict(self, X, *, treatment):
+    def predict(self, X=None, *, treatment, data=None):
+        X = inputs.query_features(self, X, data)
         if not np.isin(treatment, [0, 1]).all():
             raise ValueError('NCoRE requires binary treatments.')
         return super().predict(X, treatment=treatment)

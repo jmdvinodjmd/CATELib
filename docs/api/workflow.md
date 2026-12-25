@@ -155,13 +155,15 @@ training rows. [Source](../../catelib/tuning.py)
 ```python
 run(*, method, dataset='composite', dataset_params=None, split=None,
     parameters=None, training=None, tuning=None, seeds=(0,), metrics=('effects',),
-    output='results/default', scenario='default', evaluation=None, data_seed=0)
+    output='results/default', scenario='default', evaluation=None, data_seed=0,
+    causal=None)
 ```
 
 | Argument | Meaning |
 | --- | --- |
 | `method`, `parameters`, `training` | Registered learner name and constructor or training overrides. |
-| `dataset`, `dataset_params`, `data_seed` | A registered provider with its settings and seed, or an existing `Dataset`. |
+| `dataset`, `dataset_params`, `data_seed` | A registered provider with its settings and seed, an existing `Dataset`, or a DataFrame with `causal` settings. |
+| `causal` | For DataFrames, a dictionary of named input options plus ordered `treatment_types` and `outcome_types`. |
 | `split`, `tuning` | Optional split and validation-search settings. |
 | `seeds` | Unique seeds for model fits on the same split. |
 | `metrics`, `evaluation` | Registered runner metrics and settings such as the reference action, intervention grid, utility weights or costs. |
@@ -171,6 +173,42 @@ Returns paths to verified evaluation directories. Tune once on the
 validation split and score the resulting fits on the test split. For
 observational data without simulator truth, use a compatible registered
 metric or call the array-based metrics directly. [Source](../../catelib/run.py)
+
+### Running a named study
+
+This Python example uses `patients`, `design`, `active` and `reference` from the
+[quickstart](../quickstart.md). The runner splits the entire table itself.
+It uses a different split from the direct example unless you provide
+`split={"indices": ...}` with explicit train, validation and test indices.
+
+```python
+from catelib.run import run
+from sklearn.preprocessing import PolynomialFeatures
+
+folders = run(
+    method="sklearn-s", dataset=patients,
+    parameters={"feature_transformer": PolynomialFeatures(
+        interaction_only=True, include_bias=False
+    )},
+    causal=dict(**design, treatment_types=["binary", "continuous"],
+                outcome_types=["continuous"]),
+    evaluation={"reference": reference, "interventions": [active]},
+    metrics=[], output="results/named_example",
+)
+print(folders)
+```
+
+The runner passes the role settings to
+[`resolve_inputs`](identification.md#identify-and-resolve_inputs). You can
+replace `**design` with `identification=result` to reuse an identified graph.
+The ordered feature mapping applies across splits and tuning trials. The
+graph and role metadata contribute to the cache key. The runner currently
+requires a single feature matrix, treatments and outcomes.
+
+A DataFrame alone supplies no simulation truth. Here `metrics=[]` saves fits
+and predictions without requesting the default oracle metrics. Use a compatible
+registered metric for observational evaluation. Run [design checks](diagnostics.md)
+on training rows and [robustness checks](robustness.md) separately.
 
 ### Results and reporting
 

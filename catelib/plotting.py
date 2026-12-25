@@ -282,3 +282,97 @@ def report_holistic_results(folders, output):
             fig.savefig(output/('value_gap_panels'+suffix), dpi=180)
         plt.close(fig)
     return output
+
+
+def plot_dag(dag, *, ax=None, pos=None, identification=None):
+    """Draw a static DAG with latent nodes dashed. Return the Matplotlib axes."""
+    import networkx as nx
+    from matplotlib.patches import Patch
+    from catelib.identification import read_dag
+
+    if dag is None:
+        raise ValueError("Supply a DAG for graph visualisation.")
+    graph = read_dag(dag)
+    if ax is None:
+        _, ax = plt.subplots(figsize=(8, 4))
+    if pos is None:
+        pos = nx.spring_layout(graph, seed=7)
+    roles = {"Observed": (set(graph), "#dde6ed")}
+    if identification is not None:
+        r = identification
+        roles.update({
+            "Personalisation": (r.personalisation, "#87d6c0"),
+            "Adjustment": (r.adjustment or (), "#f2c879"),
+            "Treatment": (r.treatment, "#89b9ee"),
+            "Outcome": (r.outcome, "#ed9ca2"),
+        })
+        if r.strategy == 'iv':
+            roles["Instrument candidate"] = (r.instruments, "#ceb4ed")
+        if r.strategy == 'frontdoor':
+            roles["Mediator candidate"] = (r.mediators, "#ceb4ed")
+    colors = {n: color for nodes, color in roles.values() for n in nodes}
+    nx.draw_networkx_edges(graph, pos, ax=ax, node_size=2100, arrowsize=18)
+    for n, attrs in graph.nodes(data=True):
+        label = n
+        if identification and n in (r.adjustment or ()) and n in r.personalisation:
+            label += "\n+ personalisation"
+        ax.text(*pos[n], label, ha="center", va="center", fontsize=9,
+                bbox=dict(boxstyle="round,pad=0.6", facecolor=colors[n],
+                          linestyle="--" if attrs["latent"] else "-"))
+    legend = [Patch(facecolor=c,label=k) for k,(_,c) in roles.items() if c in colors.values()]
+    if any(a['latent'] for _,a in graph.nodes(data=True)):
+        legend.append(Patch(facecolor="white",edgecolor="black",linestyle="--",label="Latent"))
+    ax.legend(handles=legend, loc="upper center", bbox_to_anchor=(.5,0), ncol=3)
+    ax.margins(.22)
+    ax.axis("off")
+    return ax
+
+
+def plot_identification(result, **kwargs):
+    """Annotate the original graph with an identification result."""
+    return plot_dag(result.graph, identification=result, **kwargs)
+
+
+def plot_balance(balance, *, ax=None, threshold=None):
+    """Love plot of absolute standardised mean differences by feature and contrast."""
+    if balance.empty:
+        raise ValueError("Need at least one disjoint comparison with two patients per arm.")
+    if ax is None:
+        _, ax = plt.subplots()
+    for sample, rows in balance.groupby("sample", sort=False):
+        labels = [f"{r.feature}   {r.first} vs {r.second}" for r in rows.itertuples()]
+        ax.scatter(rows.smd.abs(), labels, label=sample)
+    if threshold is not None:
+        ax.axvline(threshold, ls="--", color="grey")
+    ax.set_xlabel("Absolute standardised mean difference")
+    ax.legend()
+    return ax
+
+
+def plot_overlap(probabilities, observed_arm, *, arm=1, ax=None):
+    """Predicted probability of one discrete action by factual arm index."""
+    import numpy as np
+    if ax is None:
+        _, ax = plt.subplots()
+    p, observed = np.asarray(probabilities), np.asarray(observed_arm)
+    for group in np.unique(observed):
+        ax.hist(p[observed == group, arm], bins=np.linspace(0, 1, 21),
+                histtype="step", label=f"Observed arm {group}", linewidth=2)
+    ax.set(xlabel=f"Estimated probability of arm {arm}", ylabel="Patients")
+    ax.legend()
+    return ax
+
+
+def plot_robustness(report, *, ax=None):
+    """Display mean predicted effects across refits, each dot represents one fit."""
+    if not report.draws:
+        raise ValueError("Select a refit check for this plot.")
+    if ax is None:
+        _, ax = plt.subplots()
+    for name, draws in report.draws.items():
+        ax.scatter(draws.mean(axis=1), [name] * len(draws), alpha=.6)
+    ax.axvline(0, color="grey", ls=":", label="Zero")
+    ax.axvline(report.effects.mean(), color="black", ls="--", label="Original mean")
+    ax.set_xlabel("Mean predicted contrast on evaluation patients")
+    ax.legend()
+    return ax

@@ -4,6 +4,9 @@ This is a NEW, versioned generator, not a reproduction of synthetic_dgp.py.
 It retains Gaussian covariates, confounded assignment, nonlinear outcomes and
 editable feature blocks, but evaluates every intervention at the requested T.
 There is no neural network or estimator inside this generator.
+
+Research context for composite treatments and outcomes:
+Chauhan et al., https://arxiv.org/abs/2502.08282
 """
 from itertools import combinations, product
 

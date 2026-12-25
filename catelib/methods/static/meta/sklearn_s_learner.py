@@ -11,6 +11,7 @@ import numpy as np
 from sklearn.base import BaseEstimator, clone
 from sklearn.linear_model import LinearRegression
 from sklearn.utils.validation import check_is_fitted
+from catelib.identification import inputs
 
 
 class SklearnSLearner(BaseEstimator):
@@ -59,7 +60,13 @@ class SklearnSLearner(BaseEstimator):
             raise ValueError('Covariates and treatments must be finite.')
         return X, T
 
-    def fit(self, X, Y, *, treatment, validation_data=None):
+    supported_strategies = ("backdoor",)
+
+    fit = inputs.fit
+    plot_dag = inputs.plot_dag
+    plot_identification = inputs.plot_identification
+
+    def _train(self, X, Y, *, treatment, validation_data=None):
         X, T = self._inputs(X, treatment)
         Y = np.asarray(Y, dtype=float)
         if Y.ndim == 1:
@@ -85,7 +92,8 @@ class SklearnSLearner(BaseEstimator):
             self.models_.append(model.fit(Z[observed], column[observed]))
         return self
 
-    def predict(self, X, *, treatment):
+    def predict(self, X=None, *, treatment, data=None):
+        X = inputs.query_features(self, X, data)
         check_is_fitted(self, 'models_')
         X, T = self._inputs(X, treatment)
         if (X.shape[1], T.shape[1]) != (self.n_features_in_, self.n_treatments_):
@@ -95,5 +103,6 @@ class SklearnSLearner(BaseEstimator):
             Z = self.feature_transformer_.transform(Z)
         return np.column_stack([model.predict(Z) for model in self.models_])
 
-    def effect(self, X, *, treatment, reference):
+    def effect(self, X=None, *, treatment, reference, data=None):
+        X = inputs.query_features(self, X, data)
         return self.predict(X, treatment=treatment) - self.predict(X, treatment=reference)

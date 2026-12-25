@@ -5,6 +5,7 @@ from sklearn.ensemble import GradientBoostingRegressor
 from sklearn.linear_model import LogisticRegression
 
 from .._effect import BinaryEffectEstimator
+from catelib.identification import inputs
 
 
 class XLearner(BinaryEffectEstimator):
@@ -17,7 +18,13 @@ class XLearner(BinaryEffectEstimator):
         self.outcome_types = outcome_types
         self.random_state = random_state
 
-    def fit(self, X, Y, *, treatment, validation_data=None):
+    supported_strategies = ("backdoor",)
+
+    fit = inputs.fit
+    plot_dag = inputs.plot_dag
+    plot_identification = inputs.plot_identification
+
+    def _train(self, X, Y, *, treatment, validation_data=None):
         X, y, T = self._fit_arrays(X, Y, treatment)
         outcome = (GradientBoostingRegressor(random_state=self.random_state)
                    if self.outcome_model is None else clone(self.outcome_model))

@@ -5,6 +5,7 @@ held out from the treatment-effect heterogeneity splits.
 """
 from ._honest_forest import HonestForest
 from .._effect import BinaryEffectEstimator
+from catelib.identification import inputs
 
 
 class CausalForest(BinaryEffectEstimator):
@@ -17,7 +18,13 @@ class CausalForest(BinaryEffectEstimator):
         self.outcome_types = outcome_types
         self.random_state = random_state
 
-    def fit(self, X, Y, *, treatment, validation_data=None):
+    supported_strategies = ("backdoor",)
+
+    fit = inputs.fit
+    plot_dag = inputs.plot_dag
+    plot_identification = inputs.plot_identification
+
+    def _train(self, X, Y, *, treatment, validation_data=None):
         X, y, T = self._fit_arrays(X, Y, treatment)
         model = HonestForest(self.n_estimators, self.min_samples_leaf, self.max_depth,
                              self.n_jobs, self.random_state)

@@ -62,7 +62,7 @@ class TARNet(SLearner):
         self.representation_dim = representation_dim
         self.balancing = balancing
 
-    def fit(self, X, Y, *, treatment, validation_data=None):
+    def _train(self, X, Y, *, treatment, validation_data=None):
         if not np.isin(treatment, [0, 1]).all():
             raise ValueError('TARNet/CFR require binary treatments.')
         if validation_data is None:
@@ -73,7 +73,7 @@ class TARNet(SLearner):
             validation_data = X[b], Y[b], treatment[b]
             X, Y, treatment = X[a], Y[a], treatment[a]
         self.observed_arms_ = np.unique(treatment, axis=0)
-        return super().fit(X, Y, treatment=treatment, validation_data=validation_data)
+        return super()._train(X, Y, treatment=treatment, validation_data=validation_data)
 
     def _build_network(self):
         return ArmNetwork(self.n_features_in_, self.n_outcomes_, self.hidden_sizes,

@@ -19,6 +19,7 @@ from sklearn.model_selection import train_test_split
 from sklearn.utils.validation import check_is_fitted
 from catelib.methods.static.neural.s_learner import SLearner
 from catelib.training import arrays, fit_estimator
+from catelib.identification import inputs
 
 
 class TLearner(BaseEstimator):
@@ -29,7 +30,13 @@ class TLearner(BaseEstimator):
         self.outcome_types = outcome_types
         self.random_state = random_state
 
-    def fit(self, X, Y, *, treatment, validation_data=None):
+    supported_strategies = ("backdoor",)
+
+    fit = inputs.fit
+    plot_dag = inputs.plot_dag
+    plot_identification = inputs.plot_identification
+
+    def _train(self, X, Y, *, treatment, validation_data=None):
         X, Y, T = arrays(X, Y, treatment)
         if not np.isin(T, [0, 1]).all():
             raise ValueError('TLearner supports binary intervention combinations only.')
@@ -66,7 +73,8 @@ class TLearner(BaseEstimator):
             raise ValueError('No observed treatment arms could be fitted.')
         return self
 
-    def predict(self, X, *, treatment):
+    def predict(self, X=None, *, treatment, data=None):
+        X = inputs.query_features(self, X, data)
         check_is_fitted(self, 'models_')
         X, T = np.asarray(X), np.asarray(treatment)
         if T.ndim == 1:
@@ -81,5 +89,6 @@ class TLearner(BaseEstimator):
             result[selected] = self.models_[tuple(arm)].predict(X[selected], treatment=[0])
         return result
 
-    def effect(self, X, *, treatment, reference):
+    def effect(self, X=None, *, treatment, reference, data=None):
+        X = inputs.query_features(self, X, data)
         return self.predict(X, treatment=treatment) - self.predict(X, treatment=reference)

@@ -10,6 +10,8 @@ from sklearn.model_selection import KFold, StratifiedKFold, cross_val_predict
 
 from .._effect import EffectEstimator
 from ._honest_forest import HonestForest
+from catelib.identification import inputs
+
 
 class CausalForestDML(EffectEstimator):
     def __init__(self, model_y="auto", model_t="auto", treatment_featurizer=None,
@@ -35,7 +37,13 @@ class CausalForestDML(EffectEstimator):
     def max_treatments(self):
         return 1 if self.discrete_treatment else None
 
-    def fit(self, X, Y, *, treatment, validation_data=None):
+    supported_strategies = ("backdoor",)
+
+    fit = inputs.fit
+    plot_dag = inputs.plot_dag
+    plot_identification = inputs.plot_identification
+
+    def _train(self, X, Y, *, treatment, validation_data=None):
         X, y, T = self._fit_arrays(X, Y, treatment)
         if self.discrete_treatment and self.treatment_featurizer is not None:
             raise ValueError("A treatment featurizer requires numeric treatment mode.")
@@ -78,7 +86,8 @@ class CausalForestDML(EffectEstimator):
     def _transform(self, treatment):
         return treatment if self.featurizer_ is None else self.featurizer_.transform(treatment)
 
-    def effect(self, X, *, treatment, reference):
+    def effect(self, X=None, *, treatment, reference, data=None):
+        X = inputs.query_features(self, X, data)
         X, treatment, reference = self._queries(X, treatment, reference)
         if not len(X):
             return np.empty((0, 1))
